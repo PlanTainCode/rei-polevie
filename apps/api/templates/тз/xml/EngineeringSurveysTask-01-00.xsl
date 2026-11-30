@@ -366,12 +366,13 @@
 		<a name="chAuthors"/>
 		<h2 class="bckgr upper center">лист согласования задания на проведение изысканий</h2>
 		
-		<xsl:if test="not(/Document/Requisites/Authors/Author//*[@FunctionalRole = 'Согласовано'])">
+		<xsl:variable name="authors" select="/Document/Requisites/Authors/Author"/>
+		<xsl:if test="not($authors/Organization or $authors/IndividualEntrepreneur[@FunctionalRole = 'Согласовано'] or $authors/Person[@FunctionalRole = 'Согласовано'])">
 			<p>Согласующие лица отсутствуют</p>
 		</xsl:if>
-		<xsl:for-each select="/Document/Requisites/Authors/Author">
+		<xsl:for-each select="$authors">
 			
-			<xsl:if test="Organization and Representatives/Representative[@FunctionalRole = 'Согласовано']">
+			<xsl:if test="Organization">
 				<p class="center bold margin-top-small upper">
 					<xsl:if test="Organization[RAFP]">Представительство (филиал) иностранного юридического лица</xsl:if>
 					<xsl:if test="Organization[OGRN]">Юридическое лицо</xsl:if>
