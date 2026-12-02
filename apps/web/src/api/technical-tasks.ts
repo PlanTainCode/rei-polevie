@@ -85,6 +85,16 @@ export const technicalTasksApi = {
     return response.data;
   },
 
+  getCopySources: async (): Promise<TechnicalTaskListItem[]> => {
+    const response = await apiClient.get<TechnicalTaskListItem[]>('/technical-tasks', { params: { copyable: true } });
+    return response.data;
+  },
+
+  copy: async (id: string, name: string): Promise<{ id: string }> => {
+    const response = await apiClient.post<{ id: string }>(`/technical-tasks/${id}/copy`, { name });
+    return response.data;
+  },
+
   getById: async (id: string): Promise<TechnicalTask> => {
     const response = await apiClient.get<TechnicalTask>(`/technical-tasks/${id}`);
     return response.data;

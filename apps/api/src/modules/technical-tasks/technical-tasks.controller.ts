@@ -6,6 +6,7 @@ import {
   Delete,
   Body,
   Param,
+  Query,
   UseGuards,
   Request,
   UseInterceptors,
@@ -19,7 +20,7 @@ import { Response } from 'express';
 import { existsSync } from 'fs';
 import { TechnicalTasksService } from './technical-tasks.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { CreateTechnicalTaskDto, UpdateTechnicalTaskDto } from './dto/technical-task.dto';
+import { TechnicalTaskNameDto, CreateTechnicalTaskDto, UpdateTechnicalTaskDto } from './dto/technical-task.dto';
 
 type Req = { user: { userId: string } };
 
@@ -69,8 +70,13 @@ export class TechnicalTasksController {
   }
 
   @Get()
-  async findAll(@Request() req: Req) {
-    return this.technicalTasksService.findAll(req.user.userId);
+  async findAll(@Request() req: Req, @Query('copyable') copyable?: string) {
+    return this.technicalTasksService.findAll(req.user.userId, copyable === 'true');
+  }
+
+  @Post(':id/copy')
+  async copy(@Request() req: Req, @Param('id') id: string, @Body() dto: TechnicalTaskNameDto) {
+    return this.technicalTasksService.copy(id, dto.name, req.user.userId);
   }
 
   @Get(':id')

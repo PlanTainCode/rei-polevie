@@ -1,9 +1,11 @@
 import { IsString, IsOptional, IsIn, IsObject, IsBoolean } from 'class-validator';
 
-export class CreateTechnicalTaskDto {
+export class TechnicalTaskNameDto {
   @IsString()
   name: string;
+}
 
+export class CreateTechnicalTaskDto extends TechnicalTaskNameDto {
   /** Откуда берутся вводные: Word/PDF заказчика, XML задания на проектирование или с нуля. */
   @IsOptional()
   @IsIn(['WORD', 'DESIGN_XML', 'SCRATCH'])

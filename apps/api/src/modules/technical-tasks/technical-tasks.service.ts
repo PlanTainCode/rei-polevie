@@ -16,7 +16,7 @@ import {
   type TzXmlModel,
   type ValidationIssue,
 } from './tz-xml';
-import { writeFile, unlink, mkdir, readFile } from 'fs/promises';
+import { copyFile, writeFile, unlink, mkdir, readFile } from 'fs/promises';
 import { join, extname, basename } from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { existsSync } from 'fs';
@@ -164,6 +164,60 @@ export class TechnicalTasksService {
     return task;
   }
 
+  async copy(id: string, name: string, userId: string) {
+    if (!name.trim()) throw new BadRequestException('Укажите название нового ЗИИ');
+    const original = await this.findById(id, userId);
+    if (!original.xmlData || original.status === 'PROCESSING') {
+      throw new BadRequestException('Для копирования нужна сохранённая карточка ЗИИ');
+    }
+
+    const model = structuredClone(original.xmlData) as unknown as TzXmlModel;
+    const newId = uuidv4();
+    const copies = new Map<string, string>();
+    const copyUpload = async (url: string, directory: string, prefix: string, label: string) => {
+      const storedName = basename(url);
+      if (url !== `${directory}/${storedName}` ||
+          (prefix && !storedName.startsWith(`${id}-`)) || storedName === '..' || storedName === '.') {
+        throw new BadRequestException(`Некорректная ссылка на файл «${label}»`);
+      }
+      const cached = copies.get(url);
+      if (cached) return cached;
+      const dest = `${directory}/${prefix}${uuidv4()}${extname(storedName)}`;
+      try {
+        await copyFile(join(API_ROOT, 'uploads', url), join(API_ROOT, 'uploads', dest));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          throw new BadRequestException(`Исходный файл «${label}» не найден. Проверьте вложения в исходном ЗИИ.`);
+        }
+        throw error;
+      }
+      copies.set(url, dest);
+      return dest;
+    };
+
+    try {
+      const sourceFileUrl = original.sourceFileUrl
+        ? await copyUpload(original.sourceFileUrl, 'technical-tasks', '', original.sourceFileName ?? 'Исходный документ')
+        : null;
+      for (const file of this.collectAttachments(model)) {
+        if (file.fileUrl) file.fileUrl = await copyUpload(file.fileUrl, 'technical-tasks/attachments', `${newId}-`, file.name);
+      }
+      return await this.prisma.technicalTask.create({
+        data: {
+          id: newId, name: name.trim(), companyId: original.companyId, createdById: userId,
+          status: 'DRAFT', source: original.source, sourceFileUrl,
+          sourceFileName: original.sourceFileName, sourceFileType: original.sourceFileType,
+          extractedData: original.extractedData ?? undefined,
+          xmlData: model as unknown as Prisma.InputJsonValue,
+        },
+        select: { id: true },
+      });
+    } catch (error) {
+      for (const url of copies.values()) await this.deleteFile(url);
+      throw error;
+    }
+  }
+
   /** Фоновое извлечение данных из Word/PDF через ИИ. */
   private async extractInBackground(taskId: string, sourceFileUrl: string, requisites: CompanyRequisites | null): Promise<void> {
     try {
@@ -207,10 +261,13 @@ export class TechnicalTasksService {
   // Чтение
   // ---------------------------------------------------------------------------
 
-  async findAll(userId: string) {
+  async findAll(userId: string, copyableOnly = false) {
     const membership = await this.membership(userId);
     const tasks = await this.prisma.technicalTask.findMany({
-      where: { companyId: membership.companyId },
+      where: {
+        companyId: membership.companyId,
+        ...(copyableOnly ? { xmlData: { not: Prisma.AnyNull }, status: { not: 'PROCESSING' as const } } : {}),
+      },
       select: {
         id: true,
         name: true,
@@ -297,7 +354,7 @@ export class TechnicalTasksService {
     }
     const model = task.xmlData as unknown as TzXmlModel | null;
     if (model) {
-      for (const f of this.collectAttachments(model)) await this.deleteFile(f);
+      for (const f of this.collectAttachments(model)) if (f.fileUrl) await this.deleteFile(f.fileUrl);
     }
     await this.prisma.technicalTask.delete({ where: { id } });
     return { success: true };
@@ -335,17 +392,17 @@ export class TechnicalTasksService {
     return path;
   }
 
-  private collectAttachments(model: TzXmlModel): string[] {
-    const urls: string[] = [];
+  private collectAttachments(model: TzXmlModel): (AttachedFile | BoundaryImage)[] {
     const docs = [
-      ...model.initiationDocuments.documents,
-      ...model.availableDocuments.documents,
+      ...(model.initiationDocuments?.documents ?? []),
+      ...(model.availableDocuments?.documents ?? []),
       ...(model.requirements.archivalMaterials?.documents ?? []),
     ];
-    for (const d of docs) for (const f of d.files) if (f.fileUrl) urls.push(f.fileUrl);
-    for (const r of model.researchers) for (const f of r.contract.files) if (f.fileUrl) urls.push(f.fileUrl);
-    for (const img of model.boundaries.images) if (img.fileUrl) urls.push(img.fileUrl);
-    return urls;
+    return [
+      ...docs.flatMap((d) => d.files ?? []),
+      ...(model.researchers ?? []).flatMap((r) => r.contract?.files ?? []),
+      ...(model.boundaries?.images ?? []),
+    ];
   }
 
   // ---------------------------------------------------------------------------
