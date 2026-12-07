@@ -617,15 +617,7 @@ function MonitoringVoiceDescribeOverlay({
 
 const APK_POPUP_KEY = 'polevie-apk-popup-dismissed';
 
-function ModeSelectScreen({
-  onObjects,
-  onMonitorings,
-  onGts,
-}: {
-  onObjects: () => void;
-  onMonitorings: () => void;
-  onGts: () => void;
-}) {
+function ModeSelectScreen({ onObjects }: { onObjects: () => void }) {
   const [showApkPopup, setShowApkPopup] = useState(() => {
     return !localStorage.getItem(APK_POPUP_KEY);
   });
@@ -647,26 +639,6 @@ function ModeSelectScreen({
         </div>
         <span className="text-lg font-semibold">Объекты</span>
         <span className="text-sm text-[var(--text-secondary)]">Площадки и пробы грунта</span>
-      </button>
-      <button
-        onClick={onMonitorings}
-        className="w-full p-6 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:bg-[var(--bg-tertiary)] active:bg-[var(--bg-tertiary)] transition-colors flex flex-col items-center gap-3"
-      >
-        <div className="w-14 h-14 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center">
-          <Activity className="w-7 h-7" />
-        </div>
-        <span className="text-lg font-semibold">Мониторинги</span>
-        <span className="text-sm text-[var(--text-secondary)]">Пробы воды и донных отложений</span>
-      </button>
-      <button
-        onClick={onGts}
-        className="w-full p-6 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:bg-[var(--bg-tertiary)] active:bg-[var(--bg-tertiary)] transition-colors flex flex-col items-center gap-3"
-      >
-        <div className="w-14 h-14 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
-          <Layers className="w-7 h-7" />
-        </div>
-        <span className="text-lg font-semibold">Мониторинг ГТС</span>
-        <span className="text-sm text-[var(--text-secondary)]">Гидротехнические сооружения</span>
       </button>
 
       <a
@@ -3059,13 +3031,7 @@ export function FieldworkPage() {
   const renderScreen = () => {
     switch (nav.view) {
       case 'mode-select':
-        return (
-          <ModeSelectScreen
-            onObjects={() => go({ view: 'projects' })}
-            onMonitorings={() => go({ view: 'monitoring-list' })}
-            onGts={() => go({ view: 'gts-monitoring-list' })}
-          />
-        );
+        return <ModeSelectScreen onObjects={() => go({ view: 'projects' })} />;
 
       case 'projects':
         return (

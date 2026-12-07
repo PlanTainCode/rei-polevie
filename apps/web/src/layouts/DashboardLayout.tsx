@@ -14,8 +14,6 @@ import {
   ChevronDown,
   Settings,
   Compass,
-  Activity,
-  Landmark,
   BookUser,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
@@ -31,8 +29,6 @@ const navigation: {
   { name: 'Компания', href: '/company', icon: Building2 },
   { name: 'Контрагенты', href: '/counterparties', icon: BookUser },
   { name: 'Объекты', href: '/projects', icon: FileText },
-  { name: 'Мониторинги', href: '/monitorings', icon: Activity },
-  { name: 'ГТС', href: '/gts-monitorings', icon: Landmark },
   { name: 'ТЗ', href: '/technical-tasks', icon: ClipboardList, beta: true },
   { name: 'Инструкция', href: '/guide', icon: BookOpen, highlight: true },
 ];
