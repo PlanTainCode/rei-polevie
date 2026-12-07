@@ -1,3 +1,4 @@
+import { fillProgramGoals } from './program-goals';
 import { insertIgmiOverview } from './program-igmi/overview';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -1131,8 +1132,8 @@ export class WordService {
     docXml = this.replacePlaceholders(docXml, data);
     
     // Специальные замены блоков текста
+    docXml = fillProgramGoals(docXml, 'iei', section1Data?.goalsAndTasks);
     if (section1Data) {
-      docXml = this.replaceGoalsAndTasksBlock(docXml, section1Data.goalsAndTasks);
       docXml = this.replacePermanentOccupancyOptions(docXml, section1Data.permanentOccupancy);
       docXml = this.replaceUrbanPlanningActivityOptions(docXml, section1Data.urbanPlanningActivity);
       docXml = this.replaceSiteDescriptionBlock(docXml, section1Data.siteDescription);
@@ -2275,12 +2276,8 @@ export class WordService {
     // ParaId-ЗАМЕНЫ — для полей без текстовых маркеров в ИГМИ
     // ═══════════════════════════════════════════════════════
 
+    docXml = fillProgramGoals(docXml, 'igmi', section1Data?.goalsAndTasks);
     if (section1Data) {
-      // 1.5 Цели и задачи (маркер «Инженерно-экологические изыскания» отсутствует в ИГМИ)
-      if (section1Data.goalsAndTasks) {
-        docXml = this.replaceParagraphTextWithBreaks(docXml, '0776C9D2', section1Data.goalsAndTasks);
-      }
-
       // 1.6.1 Назначение объекта
       if (section1Data.objectPurpose || project.objectPurpose) {
         docXml = replaceParagraphTextByParaIdPreserveRunProps(docXml, '0A50C18A',
@@ -2899,51 +2896,6 @@ export class WordService {
     );
     
     return xml;
-  }
-
-  /**
-   * Заменяет блок "Цели и задачи инженерных изысканий" (п.1.5)
-   * Находит все теги пункта 1.5, очищает их и вставляет текст из ТЗ
-   */
-  private replaceGoalsAndTasksBlock(xml: string, newText: string): string {
-    if (!newText || newText.trim() === '') {
-      return xml;
-    }
-
-    const startMarker = 'Инженерно-экологические изыскания';
-    const endMarker = 'Идентификационные сведения';
-
-    const markerPos = xml.indexOf(startMarker);
-    const endPos = xml.indexOf(endMarker);
-
-    if (markerPos === -1) {
-      console.warn('[replaceGoalsAndTasksBlock] Не найден начальный маркер п.1.5');
-      return xml;
-    }
-
-    // Отступаем до начала <w:t> тега, содержащего маркер
-    const tTagStart = xml.lastIndexOf('<w:t', markerPos);
-    if (tTagStart === -1) {
-      return xml;
-    }
-
-    const sectionEndPos = endPos !== -1 ? endPos : markerPos + 5000;
-
-    const beforeSection = xml.substring(0, tTagStart);
-    const sectionXml = xml.substring(tTagStart, sectionEndPos);
-    const afterSection = xml.substring(sectionEndPos);
-
-    // Очищаем ВСЕ теги <w:t>...</w:t> в секции п.1.5 (убираем и атрибуты, и текст)
-    let cleanedSection = sectionXml.replace(/<w:t[^>]*>[^<]*<\/w:t>/g, '<w:t></w:t>');
-
-    // Вставляем текст из ТЗ в первый пустой тег
-    const escapedNewText = this.escapeXml(newText);
-    cleanedSection = cleanedSection.replace(
-      /<w:t><\/w:t>/,
-      `<w:t xml:space="preserve">${escapedNewText}</w:t>`,
-    );
-
-    return beforeSection + cleanedSection + afterSection;
   }
 
   /**

@@ -1,3 +1,4 @@
+import { fillProgramGoals } from '../program-goals';
 import { escapeXml, replaceParagraphTextByParaIdPreserveRunProps } from '../program-iei/docx-xml';
 
 export interface ProgramIgiSection1FillData {
@@ -275,9 +276,7 @@ export function fillProgramIgiSection1(xml: string, data: ProgramIgiSection1Fill
     data.executorAddressLine,
   ].filter(Boolean));
 
-  if (data.goalsAndTasks) {
-    set('Цели и задачи инженерных изысканий', [data.goalsAndTasks]);
-  }
+  out = fillProgramGoals(out, 'igi', data.goalsAndTasks);
 
   set('Назначение', [data.objectPurpose]);
   set('Принадлежность к объектам транспортной инфраструктуры', [
