@@ -586,7 +586,7 @@
 	</xsl:template>
 
 	<xsl:template name="LinearObject">
-		<p>Протяженность: <xsl:value-of select="//ObjectInfo/LinearObject/Length"/></p>
+		<p>Протяженность, км: <xsl:value-of select="//ObjectInfo/LinearObject/Length"/></p>
 		<p>Ширина полосы съемки, м: <xsl:value-of select="//ObjectInfo/LinearObject/ShootingWidth"/></p>
 		<p>Масштаб съемки: <xsl:value-of select="//ObjectInfo/LinearObject/ShootingScale"/></p>
 		<p>Масштаб плана профиля: <xsl:value-of select="//ObjectInfo/LinearObject/ScalePlanProfile"/></p>
@@ -679,7 +679,7 @@
 
 		<p>Код классификатора функционального назначения объектов капитального строительства: <xsl:value-of select="$obj/FunctionsClass"/></p>
 		<p>Уровень ответственности: <xsl:value-of select="$obj/ResponsibilityLevel"/></p>
-		<p>Протяженность: <xsl:value-of select="$obj/Length"/></p>
+		<p>Протяженность, км: <xsl:value-of select="$obj/Length"/></p>
 
 		<xsl:apply-templates select="$obj/LinePower | $obj/LineCommunication | $obj/Pipeline | $obj/AutomobileRoad | $obj/LineRailway | $obj/Bridge"/>
 

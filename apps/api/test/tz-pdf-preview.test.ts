@@ -132,12 +132,16 @@ xsltTest('PDF-шаблон показывает технического зак�
   m.object.kind = 'LINEAR_OKS';
   m.object.siteKind = 'LINEAR';
   m.object.linear.kind = 'LINE_POWER';
+  m.object.linearSite.length = '0.495';
+  m.object.linear.length = '0.512';
   m.object.linear.foundationMaterials = ['Сталь'];
   const text = await previewText(m);
   expect(text).toContain(m.technicalCustomer.fullName);
   expect(text).toContain(m.object.name);
   expect(text).toContain('улица Юных Ленинцев');
   expect(text).toContain('Материал Фундамента: Сталь');
+  expect(text).toContain('Протяженность, км: 0.495');
+  expect(text).toContain('Протяженность, км: 0.512');
 });
 
 xsltTest('PDF-шаблон сохраняет физлицо-застройщика', async () => {
