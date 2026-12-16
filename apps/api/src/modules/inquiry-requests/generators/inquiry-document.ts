@@ -1,7 +1,8 @@
+import { randomUUID } from 'crypto';
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import { basename, join } from 'path';
 import PizZip = require('pizzip');
-import { replaceTextAcrossWordRuns } from '../../word/program-iei/docx-xml';
+import { escapeXml, replaceTextAcrossWordRuns } from '../../word/program-iei/docx-xml';
 import { cleanupDocument } from './doc-cleanup';
 
 export interface Executor {
@@ -186,6 +187,25 @@ function fillExecutor(xml: string, executor: Executor | undefined): string {
   return xml.slice(0, start) + result;
 }
 
+// В ДПиООС название и вводная фраза находятся в одном w:r. Отделяем
+// подстановку от соседнего текста, сохраняя шрифт и размер из бланка.
+function replaceBoldField(paragraph: string, pattern: RegExp, value: string): string {
+  const marker = randomUUID();
+  const marked = replaceTextAcrossWordRuns(paragraph, pattern, marker);
+  const result = marked.replace(/<w:r\b[^>]*>[\s\S]*?<\/w:r>/g, run => {
+    if (!run.includes(marker)) return run;
+    const props = run.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? '<w:rPr></w:rPr>';
+    const bold = props.replace(/<w:b(?:Cs)?\b[^>]*\/>/g, '')
+      .replace('<w:rPr>', '<w:rPr><w:b/><w:bCs/>');
+    const [before, after] = textOf(run).split(marker);
+    const part = (text: string, style: string) => text
+      ? `<w:r>${style}<w:t xml:space="preserve">${text}</w:t></w:r>` : '';
+    return part(before, props) + part(escapeXml(value), bold) + part(after, props);
+  });
+  if (result === marked) throw new Error('В бланке не найдено поле названия или адреса объекта');
+  return result;
+}
+
 function fillRequest(paragraph: string, params: InquiryParams): string {
   const name = params.objectName.trim();
   const quoted = name.startsWith('«') && name.endsWith('»') ? name : `«${name}»`;
@@ -196,17 +216,16 @@ function fillRequest(paragraph: string, params: InquiryParams): string {
     if (params.chemicals?.trim()) {
       paragraph = replaceTextAcrossWordRuns(paragraph, /(?<=в атмосферном воздухе: ).+?(?=, а также краткую)/, params.chemicals.trim());
     }
-    paragraph = replaceTextAcrossWordRuns(paragraph, /(?<=изысканиям по объекту: ).+?(?=, расположенному по адресу:)/, quoted);
-    return replaceTextAcrossWordRuns(paragraph, /(?<=расположенному по адресу: ).+$/, address.replace(/\.+$/, '') + '.');
+    paragraph = replaceBoldField(paragraph, /(?<=изысканиям по объекту: ).+?(?=, расположенному по адресу:)/, quoted);
+    return replaceBoldField(paragraph, /(?<=расположенному по адресу: ).+$/, address.replace(/\.+$/, '') + '.');
   }
 
   // У Минприроды в примере уже есть вложенные кавычки и второе «по объекту».
   const object = text.includes('по объекту: Реконструкция') ? name : quoted;
   const ending = text.endsWith('.') ? '.' : '';
   const addressPattern = /(?<= в )(?:г\.Куровское|Отрадное СВАО|ЗАО г\.Москвы|СВАО г\.Москвы|САО г\.Москвы).+?(?= в (?:месте размещения объекта|целях подготовки))/;
-  if (!addressPattern.test(text)) throw new Error('Не найден адрес в шаблоне заявки');
-  paragraph = replaceTextAcrossWordRuns(paragraph, addressPattern, address);
-  return replaceTextAcrossWordRuns(paragraph, /(?<=изысканиям по объекту: ).+$/, object + ending);
+  paragraph = replaceBoldField(paragraph, addressPattern, address);
+  return replaceBoldField(paragraph, /(?<=изысканиям по объекту: ).+$/, object + ending);
 }
 
 function fillFields(xml: string, params: InquiryParams, order: number): string {

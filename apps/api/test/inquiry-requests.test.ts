@@ -82,9 +82,9 @@ for (const region of ['MOSCOW', 'MOSCOW_OBLAST'] as const) {
         const result = await service.generate('test', [inquiry.id]);
         expect(result.errors).toBeUndefined();
         expect(XMLValidator.validate(xml)).toBe(true);
-        const paragraphs = [...xml.matchAll(/<w:p\b[^>]*>(?:(?!<w:p\b)[\s\S])*?<\/w:p>/g)]
-          .map(([p]) => [...p.matchAll(/<w:t\b[^>]*>([^<]*)<\/w:t>/g)].map(m => m[1]).join(''))
-          .filter(Boolean);
+        const textOf = (part: string) => [...part.matchAll(/<w:t\b[^>]*>([^<]*)<\/w:t>/g)].map(m => m[1]).join('');
+        const rawParagraphs = xml.match(/<w:p\b[^>]*>(?:(?!<w:p\b)[\s\S])*?<\/w:p>/g)!;
+        const paragraphs = rawParagraphs.map(textOf).filter(Boolean);
         const header = `03.01.2027  №  ЭА-1-007-27-${inquiry.order}`;
         expect(paragraphs.filter(p => p.includes('ЭА-1-'))).toEqual([header, header]);
         expect(paragraphs.filter(p => p.startsWith('Исполнитель:'))).toHaveLength(1);
@@ -94,8 +94,16 @@ for (const region of ['MOSCOW', 'MOSCOW_OBLAST'] as const) {
         ]);
         expect(paragraphs.slice(0, -2).filter(p => p.includes('+7'))).toEqual(['+7 495 225-7127']);
         const body = paragraphs.join('\n');
-        expect(body).toContain('Участок «А &amp; Б» &lt;сети&gt;');
-        expect(body).toContain(project.inquiryAddress ?? project.objectAddress);
+        const objectName = 'Участок «А &amp; Б» &lt;сети&gt;';
+        const address = project.inquiryAddress ?? project.objectAddress;
+        const request = rawParagraphs.find(p => textOf(p).startsWith('Прошу') && textOf(p).includes('изысканиям по объекту:'))!;
+        const boldFields = request.match(/<w:r\b[^>]*>[\s\S]*?<\/w:r>/g)!
+          .filter(run => run.includes('<w:b/>'))
+          .map(run => textOf(run).replace(/\.$/, ''))
+          .filter(Boolean);
+        // Вводная фраза ДПиООС не должна стать жирной вместе с названием.
+        const title = inquiry.id.startsWith('MINPRIRODY') ? objectName : `«${objectName}»`;
+        expect(boldFields).toEqual(inquiry.id.startsWith('CGMS') ? [title, address] : [address, title]);
         expect(body).not.toContain('Резервный адрес');
         expect(body).not.toMatch(/Куровское|Селигерск|Дорогомилово|Нерская|Барклая|Отрадное|Штефанова|Ермолов|доб\.114|50:24:0070101/);
         const tail = xml.slice(xml.lastIndexOf('</w:tbl>')).match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)!;
