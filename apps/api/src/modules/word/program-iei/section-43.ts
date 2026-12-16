@@ -54,7 +54,6 @@ export function replaceProgramIeiSection43Block(params: {
     '004576EC', // Камеральные (заголовок)
     '2DEAE965', // компьютер
     '496CA16B', // МФУ
-    '56559001', // плоттер
     '5BD4F23F', // программное обеспечение
   ];
 

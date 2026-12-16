@@ -155,10 +155,9 @@ export function replaceProgramIeiSection41Block(params: {
     xml = removeParagraphByParaId(xml, '4163AFCC');
   }
 
-  // 4) Москва-биотестирование: два абзаца только для Москвы
+  // 4) Абзац о постановлении № 1386-ПП оставляем только для Москвы
   if (!isMoscow) {
     xml = removeParagraphByParaId(xml, '573F6AC7');
-    xml = removeParagraphByParaId(xml, '358E2949');
   } else {
     // Убираем маркер "(Москва-биотестирование)" — он в отдельном <w:r> с жирным шрифтом
     // Удаляем run с маркером и следующий run с пробелом

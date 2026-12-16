@@ -13,7 +13,6 @@ const PARA_IDS = {
   // Только если Москва
   moscowInstruction: '30B10CC4', // Инструкция Москомархитектуры № 66
   moscow1386: '516E058D', // 1386-ПП
-  moscow1387: '0A442FAE', // 1387-ПП
 };
 
 export function replaceProgramIeiSection61Block(params: {
@@ -43,12 +42,10 @@ export function replaceProgramIeiSection61Block(params: {
     // Убираем маркер "(Москва)" — в шаблоне без пробела после скобки
     xml = removeMarkerRunFromParagraph(xml, PARA_IDS.moscowInstruction, '(Москва)');
     xml = removeMarkerRunFromParagraph(xml, PARA_IDS.moscow1386, '(Москва)');
-    xml = removeMarkerRunFromParagraph(xml, PARA_IDS.moscow1387, '(Москва)');
   } else {
     // Удаляем московские документы для не-Москвы
     xml = removeParagraphByParaId(xml, PARA_IDS.moscowInstruction);
     xml = removeParagraphByParaId(xml, PARA_IDS.moscow1386);
-    xml = removeParagraphByParaId(xml, PARA_IDS.moscow1387);
   }
 
   // 4. Убираем выделение у всех параграфов секции
