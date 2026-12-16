@@ -4,6 +4,7 @@
  */
 
 import {
+  COMMUNICATION_FUNCTIONS_CLASS,
   CONSTRUCTION_TYPES,
   DANGER_INDUSTRIAL_CLASSES,
   ENERGY_EFFICIENCY_CLASSES,
@@ -116,6 +117,22 @@ export function ObjectBlock({ model, onChange, issues }: BlockProps) {
   const a = o.areal;
   const l = o.linear;
   const p = o.placement;
+  const classPath = o.kind === 'AREAL_OKS' ? 'object.areal.functionsClass' : 'object.linear.functionsClass';
+  const setFunctionsClass = (functionsClass: string) => {
+    const key = o.kind === 'AREAL_OKS' ? 'areal' : 'linear';
+    onChange({
+      ...model,
+      object: { ...o, [key]: { ...o[key], functionsClass } },
+      provenance: { ...prov, [classPath]: 'manual' },
+    });
+  };
+  const setLinearKind = (kind: LinearKind) => {
+    if (prov['object.linear.functionsClass'] === 'default') {
+      setLinear({ kind, functionsClass: kind === 'LINE_COMMUNICATION' ? COMMUNICATION_FUNCTIONS_CLASS : '' });
+    } else {
+      setLinear({ kind });
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -148,12 +165,12 @@ export function ObjectBlock({ model, onChange, issues }: BlockProps) {
         <TextField
           label="Код классификатора функционального назначения ОКС"
           value={o.kind === 'AREAL_OKS' ? a.functionsClass : l.functionsClass}
-          onChange={(v) => (o.kind === 'AREAL_OKS' ? setAreal({ functionsClass: v }) : setLinear({ functionsClass: v }))}
+          onChange={setFunctionsClass}
           required
-          placeholder="19.7.1.5"
+          placeholder={o.kind === 'AREAL_OKS' ? '19.7.1.5' : 'xx.xx.xxx.xxx'}
           hint="по классификатору Минстроя, вид xx.xx.xxx.xxx"
-          provenance={prov[o.kind === 'AREAL_OKS' ? 'object.areal.functionsClass' : 'object.linear.functionsClass']}
-          error={errorFor(issues, 'object.areal.functionsClass') ?? errorFor(issues, 'object.linear.functionsClass')}
+          provenance={prov[classPath] === 'default' && !l.functionsClass ? undefined : prov[classPath]}
+          error={errorFor(issues, classPath)}
         />
       </Section>
 
@@ -224,7 +241,7 @@ export function ObjectBlock({ model, onChange, issues }: BlockProps) {
         <Section title="Характеристики линейного объекта">
           <Grid cols={2}>
             <TextField label="Протяжённость объекта, км" value={l.length} onChange={(length) => setLinear({ length })} required provenance={prov['object.linear.length']} error={errorFor(issues, 'object.linear.length')} />
-            <SelectField label="Вид линейного объекта" value={l.kind} onChange={(kind) => setLinear({ kind: kind as LinearKind })} options={LINEAR_KINDS} allowEmpty={false} required />
+            <SelectField label="Вид линейного объекта" value={l.kind} onChange={(kind) => setLinearKind(kind as LinearKind)} options={LINEAR_KINDS} allowEmpty={false} required />
           </Grid>
           {(l.kind === 'LINE_COMMUNICATION' || l.kind === 'PIPELINE') && (
             <Grid cols={2}>

@@ -112,11 +112,13 @@ export function emptyArealOks(): ArealOks {
   };
 }
 
+export const COMMUNICATION_FUNCTIONS_CLASS = '12.01.005.001';
+
 export function emptyLinearOks(): LinearOks {
   return {
     length: '',
     responsibilityLevel: 'нормальный',
-    functionsClass: '',
+    functionsClass: COMMUNICATION_FUNCTIONS_CLASS,
     kind: 'LINE_COMMUNICATION',
     foundationTypes: [],
     foundationMaterials: [],
@@ -419,6 +421,7 @@ export function createEmptyModel(): TzXmlModel {
     'requirements.controlQuality',
     'requirements.compositionOrderTransfer',
     'requirements.usedNorms',
+    'object.linear.functionsClass',
     'object.areal.responsibilityLevel',
     'object.areal.dangerousIndustrialObject',
     'object.areal.fireDangerCategory',
