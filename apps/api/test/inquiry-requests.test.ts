@@ -3,10 +3,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { XMLValidator } from 'fast-xml-parser';
+import { PDFDocument } from 'pdf-lib';
 import PizZip from 'pizzip';
 import { InquiryRequestsService } from '../src/modules/inquiry-requests/inquiry-requests.service';
 import { getInquiriesByRegion, type InquiryType } from '../src/modules/inquiry-requests/inquiry-requests.types';
 import { parseExecutor, type InquiryResult } from '../src/modules/inquiry-requests/generators/inquiry-document';
+import { generateDknInquiry } from '../src/modules/inquiry-requests/generators/dkn-generator';
+import { convertDocxToPdf } from '../src/modules/inquiry-requests/pdf.utils';
 
 const outputDir = mkdtempSync(join(tmpdir(), 'inquiry-test-'));
 afterAll(() => rmSync(outputDir, { recursive: true, force: true }));
@@ -17,6 +20,21 @@ test('старое текстовое ФИО, пустые данные и ве�
   expect(parseExecutor(JSON.stringify({ name: ' Анна ', extension: 'доб. 007' })))
     .toEqual([{ name: 'Анна', phone: '', extension: '007' }]);
 });
+
+test.skipIf(!Bun.which('soffice'))('ДКН с длинным названием и адресом помещается на одном листе', async () => {
+  const inquiry = getInquiriesByRegion('MOSCOW').find(item => item.id === 'DKN')!;
+  const template = join(import.meta.dir, '../templates/запросы мск', inquiry.templateFile);
+  const { filePath } = await generateDknInquiry(template, outputDir, {
+    date: '16.12.2026', numberMiddle: '12345', year: '26',
+    objectName: '«Реконструкция сетей связи по объекту «Жилой комплекс с объектами социальной инфраструктуры, ' +
+      'подземной автостоянкой и благоустройством прилегающей территории». Этап 1. ' +
+      'Устройство подъездных путей и реконструкция инженерных сетей»',
+    objectAddress: 'Московская область, городской округ Тестоград, микрорайон Западный, улица Садовая, дом 17, корпус 3',
+    executors: [{ name: 'Проверкина Мария Александровна', phone: '+7 495 123-4567', extension: '025' }],
+  });
+  const pdf = await PDFDocument.load(await convertDocxToPdf(filePath));
+  expect(pdf.getPageCount()).toBe(1);
+}, 30000);
 
 for (const region of ['MOSCOW', 'MOSCOW_OBLAST'] as const) {
   for (const withExtension of [false, true]) {
@@ -79,7 +97,16 @@ for (const region of ['MOSCOW', 'MOSCOW_OBLAST'] as const) {
         expect(body).toContain('Участок «А &amp; Б» &lt;сети&gt;');
         expect(body).toContain(project.inquiryAddress);
         expect(body).not.toMatch(/Куровское|Селигерск|Дорогомилово|Нерская|Барклая|Отрадное|Штефанова|Ермолов|доб\.114|50:24:0070101/);
-        expect(xml).toContain('Подпись-печать');
+        const tail = xml.slice(xml.lastIndexOf('</w:tbl>')).match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)!;
+        const director = tail.findIndex(p => p.includes('Директор'));
+        expect(director).toBeGreaterThan(1);
+        expect(tail[director - 1]).not.toContain('<w:keepNext');
+        expect(tail[director]).toContain('Подпись-печать');
+        expect(tail[director]).toContain('<wp:positionV relativeFrom="line">');
+        expect(tail[director]).toContain('<w:keepNext/>');
+        expect(tail[director + 1]).toContain('Исполнитель:');
+        expect(tail[director + 1]).toContain('<w:keepNext/>');
+        expect(tail[director + 2]).toContain(executor.phone);
         if (withExtension && region === 'MOSCOW_OBLAST' && !['MINPRIRODY_MO', 'CGMS_CLIMATE_MO'].includes(inquiry.id)) {
           expect(body).toContain('Кадастровые кварталы: 50:01:1234567');
         }

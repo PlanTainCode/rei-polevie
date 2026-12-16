@@ -81,6 +81,12 @@ function fillPageCount(zip: PizZip): void {
   }
 }
 
+// Во всех 18 бланках ширина текста 482 пт. Между контактами слева
+// и расшифровкой подписи справа помещается исходная печать шириной 127,5 пт.
+const stampLeftPt = 143;
+const stampAbovePt = 29;
+const contactIndent = `<w:ind w:right="${(482 - stampLeftPt + 3) * 20}"/>`;
+
 // В шести бланках печать находится в колонтитуле первой страницы,
 // в остальных она привязана к подписи или к списку приложений.
 function bindStampToDirector(zip: PizZip, xml: string): string {
@@ -113,13 +119,13 @@ function bindStampToDirector(zip: PizZip, xml: string): string {
   }
   if (!stamp) return xml;
 
-  // Размер и изображение берём из бланка. По горизонтали используем
-  // положение из ДПиООС, по вертикали оставляем место для приложений.
+  // Отсчёт от строки исключает из смещения интервал перед абзацем в LibreOffice.
+  // Координаты рисунка задаются в EMU (12 700 на пункт).
   const positioned = stamp
     .replace(/<wp:positionH[^>]*>.*?<\/wp:positionH>/,
-      '<wp:positionH relativeFrom="column"><wp:posOffset>1653540</wp:posOffset></wp:positionH>')
+      `<wp:positionH relativeFrom="column"><wp:posOffset>${stampLeftPt * 12700}</wp:posOffset></wp:positionH>`)
     .replace(/<wp:positionV[^>]*>.*?<\/wp:positionV>/,
-      '<wp:positionV relativeFrom="paragraph"><wp:posOffset>-431800</wp:posOffset></wp:positionV>');
+      `<wp:positionV relativeFrom="line"><wp:posOffset>${-stampAbovePt * 12700}</wp:posOffset></wp:positionV>`);
   const updated = xml.replace(paragraphPattern, paragraph =>
     textOf(paragraph).startsWith('Директор') ? paragraph.replace('</w:p>', () => `<w:r>${positioned}</w:r></w:p>`) : paragraph,
   );
@@ -140,34 +146,41 @@ function fillExecutor(xml: string, executor: Executor | undefined): string {
   const tableEnd = xml.lastIndexOf('</w:tbl>');
   if (tableEnd < 0) throw new Error('В бланке отсутствует таблица реквизитов');
   const start = tableEnd + '</w:tbl>'.length;
-  let afterDirector = false;
   const result = xml.slice(start).replace(paragraphPattern, paragraph => {
     const text = textOf(paragraph).trim();
     if (expectPhone) {
       if (!text.startsWith('+7')) throw new Error('В шаблоне не найден телефон под исполнителем');
       expectPhone = false;
       if (pairs > 1 || !name || !phoneLine) return '';
-      return replaceLine(paragraph, phoneLine).replace(/<w:ind\b[^>]*\/>/, '');
+      return replaceLine(paragraph, phoneLine)
+        .replace('<w:pPr>', '<w:pPr><w:keepLines/>')
+        .replace(/<w:ind\b[^>]*\/>/, contactIndent);
     }
     if (!text.startsWith('Исполнитель:')) {
-      if (text.startsWith('Директор')) afterDirector = true;
-      // Заменяем пустые строки вокруг образцов одним отступом перед ФИО.
-      if (afterDirector && !text && !/<w:(?:drawing|pict|sectPr)\b/.test(paragraph)) {
-        if (!paragraph.includes('<w:bookmark')) return '';
-        paragraph = paragraph.replace(/<w:spacing[^>]*\/>/, '<w:spacing w:after="0" w:line="20" w:lineRule="exact"/>');
+      // Заменяем пустые строки бланков явными интервалами. _GoBack — метка курсора Word.
+      if (!text && !/<w:(?:drawing|pict|sectPr|fldChar)\b/.test(paragraph)) {
+        if (!paragraph.includes('<w:bookmark') || paragraph.includes('w:name="_GoBack"')) return '';
       }
-      if (!pairs && !paragraph.includes('<w:keepNext')) {
-        return paragraph.replace('<w:pPr>', '<w:pPr><w:keepNext/>');
+      // Связываем заголовок только с первым приложением, не со всей подписью.
+      if (text === 'Приложение:') {
+        return paragraph.replace(/<w:pStyle\b[^>]*\/>/, '$&<w:keepNext/>')
+          .replace(/<w:spacing\b[^>]*\/>/, '<w:spacing w:before="40" w:after="0" w:line="240" w:lineRule="auto"/>');
+      }
+      if (text.startsWith('Директор')) {
+        return paragraph.replace('<w:pPr>', '<w:pPr><w:keepNext/>')
+          .replace('<w:spacing ', `<w:spacing w:before="${(stampAbovePt + 2) * 20}" w:after="0" `);
       }
       return paragraph;
     }
     expectPhone = true;
     pairs++;
     if (pairs > 1 || !name) return '';
-    // Сохраняем обе строки на одной странице, ниже печати директора.
+    // Контакты остаются рядом с нижней частью печати. Длинное ФИО переносится слева от неё.
     return replaceLine(paragraph, `Исполнитель: ${name}`)
       .replace('<w:pPr>', '<w:pPr><w:keepNext/><w:keepLines/>')
-      .replace('<w:spacing ', `<w:spacing w:before="${102 * 20}" `);
+      .replace('<w:spacing ', `<w:spacing w:before="${54 * 20}" `)
+      .replace(/<w:ind\b[^>]*\/>/, contactIndent)
+      .replace('<w:jc w:val="both"/>', '<w:jc w:val="left"/>');
   });
   if (!pairs || expectPhone) throw new Error('Неполный блок исполнителя в шаблоне заявки');
   return xml.slice(0, start) + result;
