@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { join } from 'path';
 import { mkdir, writeFile, readFile } from 'fs/promises';
-import * as PizZip from 'pizzip';
+import PizZip = require('pizzip');
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   type InquiryRegion,
@@ -32,6 +32,29 @@ import { generateKlhInquiry } from './generators/klh-generator';
 import { generateCgmsMoInquiry } from './generators/cgms-mo-generator';
 import { generateMinEcologyInquiry } from './generators/min-ecology-generator';
 import { generateMinprirodaMoInquiry } from './generators/minpriroda-mo-generator';
+
+import { parseExecutor, type InquiryParams, type InquiryResult } from './generators/inquiry-document';
+
+const generators: Record<string, (template: string, dir: string, params: InquiryParams) => Promise<InquiryResult>> = {
+  CGMS_CLIMATE: generateCgmsInquiry,
+  CGMS_CLIMATE_MO: generateCgmsMoInquiry,
+  DPOOS: generateDpioosInquiry,
+  DKN: generateDknInquiry,
+  VETERINARY: generateVetInquiry,
+  MVK_ZSO: generateMvkInquiry,
+  DEP_TRADE: generateTradeInquiry,
+  DEP_GKH: generateZhkhInquiry,
+  UPRAVA: generateUpravaInquiry,
+  MINPRIRODY: generateMinprirodaInquiry,
+  GU_KN_MO: generateGuKnMoInquiry,
+  MSH_VETERINARY: generateMshMoInquiry,
+  VODOKANAL: generateVodokanalInquiry,
+  MVK_ZSO_MO: generateMvkMoInquiry,
+  ADMINISTRATION: generateAdministrationInquiry,
+  KLH: generateKlhInquiry,
+  MIN_ECOLOGY_ZSO: generateMinEcologyInquiry,
+  MINPRIRODY_MO: generateMinprirodaMoInquiry,
+};
 
 @Injectable()
 export class InquiryRequestsService {
@@ -282,292 +305,23 @@ export class InquiryRequestsService {
     const templateFolder = region === 'MOSCOW' ? 'запросы мск' : 'запросы мо';
     const templatePath = join(this.templateDir, templateFolder, inquiry.templateFile);
 
-    // Парсим исполнителя (формат: {name, phone})
-    let executor: { name: string; phone: string } = { name: '', phone: '' };
-    if (additionalData.executor) {
-      try {
-        const parsed = JSON.parse(additionalData.executor);
-        if (parsed && typeof parsed === 'object') {
-          executor = parsed;
-        }
-      } catch {
-        executor = { name: additionalData.executor, phone: '' };
-      }
-    }
-    // Передаём одного исполнителя — генераторы сами удалят лишних из шаблона
-    const executors = executor.name ? [executor] : [];
-
-    // Форматируем дату
-    let formattedDate = this.formatDate(new Date());
-    if (additionalData.requestDate) {
-      const parts = additionalData.requestDate.split('-');
-      if (parts.length === 3) {
-        formattedDate = `${parts[2]}.${parts[1]}.${parts[0]}`;
-      }
-    }
-
-    // Год (2 цифры)
-    const year = new Date().getFullYear().toString().slice(-2);
-
-    // Используем специализированный генератор для ЦГМС (Москва)
-    if (inquiry.id === 'CGMS_CLIMATE') {
-      const result = await generateCgmsInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
+    const generate = generators[inquiry.id];
+    if (generate) {
+      const date = additionalData.requestDate?.split('-').reverse().join('.') || this.formatDate(new Date());
+      const result = await generate(templatePath, this.outputDir, {
+        date,
+        year: date.slice(-2),
+        order: inquiry.order,
         numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        chemicals: additionalData.chemicals || 'диоксид серы, оксид углерода, диоксид азота, взвешенные вещества',
         objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для ЦГМС (МО)
-    if (inquiry.id === 'CGMS_CLIMATE_MO') {
-      const result = await generateCgmsMoInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        chemicals: additionalData.chemicals || 'диоксид серы, оксид углерода, диоксид азота, взвешенные вещества',
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для ДПиООС
-    if (inquiry.id === 'DPOOS') {
-      const result = await generateDpioosInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для ДКН
-    if (inquiry.id === 'DKN') {
-      const result = await generateDknInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для Комитета ветеринарии
-    if (inquiry.id === 'VETERINARY') {
-      const result = await generateVetInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для МВК ЗСО
-    if (inquiry.id === 'MVK_ZSO') {
-      const result = await generateMvkInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для ДепТорговли
-    if (inquiry.id === 'DEP_TRADE') {
-      const result = await generateTradeInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для Департамента ЖКХ
-    if (inquiry.id === 'DEP_GKH') {
-      const result = await generateZhkhInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для Управы района
-    if (inquiry.id === 'UPRAVA') {
-      const result = await generateUpravaInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для МинПрироды РФ
-    if (inquiry.id === 'MINPRIRODY') {
-      const result = await generateMinprirodaInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для ГУ КН МО (культурное наследие МО)
-    if (inquiry.id === 'GU_KN_MO') {
-      const result = await generateGuKnMoInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        cadastralNumbers: additionalData.cadastralNumbers,
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для МСХ МО (ветеринария)
-    if (inquiry.id === 'MSH_VETERINARY') {
-      const result = await generateMshMoInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        cadastralNumbers: additionalData.cadastralNumbers,
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для Водоканала
-    if (inquiry.id === 'VODOKANAL') {
-      const result = await generateVodokanalInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        cadastralNumbers: additionalData.cadastralNumbers,
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для МВК ЗСО (МО)
-    if (inquiry.id === 'MVK_ZSO_MO') {
-      const result = await generateMvkMoInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        cadastralNumbers: additionalData.cadastralNumbers,
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для Администрации (МО)
-    if (inquiry.id === 'ADMINISTRATION') {
-      const result = await generateAdministrationInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
+        objectAddress: project.inquiryAddress?.trim() || project.objectAddress || '',
+        executors: parseExecutor(additionalData.executor),
+        chemicals: additionalData.chemicals,
         cadastralNumbers: additionalData.cadastralNumbers,
         administrationName: additionalData.administrationName,
-        executors,
+        municipalDistrict: additionalData.municipalDistrict,
+        vodokanalName: additionalData.vodokanalName,
       });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для КЛХ (МО)
-    if (inquiry.id === 'KLH') {
-      const result = await generateKlhInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        cadastralNumbers: additionalData.cadastralNumbers,
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для Мин Экологии ЗСО (МО)
-    if (inquiry.id === 'MIN_ECOLOGY_ZSO') {
-      const result = await generateMinEcologyInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        cadastralNumbers: additionalData.cadastralNumbers,
-        executors,
-      });
-
-      return this.processGeneratedDocument(result, inquiry, attachmentPdf);
-    }
-
-    // Используем специализированный генератор для МинПрироды РФ (МО)
-    if (inquiry.id === 'MINPRIRODY_MO') {
-      const result = await generateMinprirodaMoInquiry(templatePath, this.outputDir, {
-        date: formattedDate,
-        numberMiddle: additionalData.requestNumberMiddle || '000',
-        year,
-        objectName: project.objectName || project.name || 'Объект',
-        objectAddress: project.inquiryAddress || project.objectAddress || '',
-        executors,
-      });
-
       return this.processGeneratedDocument(result, inquiry, attachmentPdf);
     }
 

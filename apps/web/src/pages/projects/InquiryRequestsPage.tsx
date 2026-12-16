@@ -238,6 +238,23 @@ const ADMINISTRATION_INQUIRY_ID = 'ADMINISTRATION';
 interface Executor {
   name: string;
   phone: string;
+  extension: string;
+}
+
+function readExecutor(value?: string): Executor {
+  const empty = { name: '', phone: '', extension: '' };
+  if (!value) return empty;
+  try {
+    const data = JSON.parse(value);
+    if (typeof data === 'string') return { ...empty, name: data };
+    return {
+      name: typeof data?.name === 'string' ? data.name : '',
+      phone: typeof data?.phone === 'string' ? data.phone : '',
+      extension: String(data?.extension ?? '').replace(/\D/g, ''),
+    };
+  } catch {
+    return { ...empty, name: value };
+  }
 }
 
 // Форматирование телефона
@@ -270,7 +287,7 @@ export function InquiryRequestsPage() {
   const [additionalData, setAdditionalData] = useState<Record<string, string>>({});
   
   // Исполнитель (ФИО + телефон)
-  const [executor, setExecutor] = useState<Executor>({ name: '', phone: '' });
+  const [executor, setExecutor] = useState<Executor>(() => readExecutor());
   
   // PDF приложение для объединения
   const [attachmentPdf, setAttachmentPdf] = useState<File | null>(null);
@@ -401,17 +418,7 @@ export function InquiryRequestsPage() {
       setSelectedInquiries(new Set(inquiryRequest.selectedInquiries));
       const data = inquiryRequest.additionalData || {};
       setAdditionalData(data);
-      // Загружаем исполнителя из сохранённых данных
-      if (data.executor) {
-        try {
-          const parsed = JSON.parse(data.executor);
-          if (parsed && typeof parsed === 'object') {
-            setExecutor(parsed);
-          }
-        } catch {
-          // ignore
-        }
-      }
+      setExecutor(readExecutor(data.executor));
     }
   }, [inquiryRequest]);
 
@@ -697,7 +704,7 @@ export function InquiryRequestsPage() {
                       className="w-24"
                     />
                     <span className="text-sm text-[var(--text-secondary)]">
-                      -{new Date().getFullYear().toString().slice(-2)}-N
+                      -{additionalData.requestDate?.slice(2, 4) || String(new Date().getFullYear()).slice(-2)}-N
                     </span>
                   </div>
                   <p className="text-xs text-[var(--text-secondary)] mt-1">
@@ -724,23 +731,35 @@ export function InquiryRequestsPage() {
                   Исполнитель
                 </label>
                 <div className="p-3 bg-[var(--bg-tertiary)] rounded-lg space-y-2">
-                  <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-[1rem_minmax(0,1fr)] items-center gap-2">
                     <User className="w-4 h-4 text-[var(--text-secondary)]" />
                     <Input
+                      aria-label="ФИО исполнителя"
                       value={executor.name}
                       onChange={(e) => setExecutor({ ...executor, name: e.target.value })}
                       placeholder="ФИО исполнителя"
                       className="flex-1"
                     />
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-[1rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[1rem_minmax(0,1fr)_10rem]">
                     <Phone className="w-4 h-4 text-[var(--text-secondary)]" />
                     <Input
+                      aria-label="Телефон исполнителя"
+                      type="tel"
                       value={executor.phone}
                       onChange={(e) => setExecutor({ ...executor, phone: formatPhone(e.target.value) })}
                       placeholder="+7 XXX XXX-XXXX"
                       className={`flex-1 ${executor.phone && !isValidPhone(executor.phone) ? 'border-red-500' : ''}`}
                     />
+                    <div className="col-start-2 sm:col-start-3">
+                      <Input
+                        aria-label="Добавочный номер исполнителя"
+                        inputMode="numeric"
+                        placeholder="Добавочный"
+                        value={executor.extension}
+                        onChange={(e) => setExecutor({ ...executor, extension: e.target.value.replace(/\D/g, '') })}
+                      />
+                    </div>
                   </div>
                   {executor.phone && !isValidPhone(executor.phone) && (
                     <p className="text-xs text-red-400 ml-6">Введите полный номер телефона</p>
@@ -777,6 +796,36 @@ export function InquiryRequestsPage() {
                   />
                   <p className="text-xs text-purple-400/70 mt-1">
                     Укажите кадастровые кварталы через запятую
+                  </p>
+                </div>
+              )}
+
+              {selectedInquiries.has('UPRAVA') && (
+                <div className="p-4 bg-blue-500/10 rounded-lg space-y-2">
+                  <Input
+                    name="municipalDistrict"
+                    label="Район для обращения в управу"
+                    value={additionalData.municipalDistrict ?? 'Пресненского района'}
+                    onChange={(e) => updateAdditionalData('municipalDistrict', e.target.value)}
+                    placeholder="Например, района Ясенево"
+                  />
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    Управа {additionalData.municipalDistrict?.trim() || 'Пресненского района'} города Москвы
+                  </p>
+                </div>
+              )}
+
+              {selectedInquiries.has('VODOKANAL') && (
+                <div className="p-4 bg-blue-500/10 rounded-lg space-y-2">
+                  <Input
+                    name="vodokanalName"
+                    label="Название местного водоканала"
+                    value={additionalData.vodokanalName ?? 'ООО «Водотранссервис»'}
+                    onChange={(e) => updateAdditionalData('vodokanalName', e.target.value)}
+                    placeholder="ООО «Водотранссервис»"
+                  />
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    Проверьте название организации для этого объекта
                   </p>
                 </div>
               )}
