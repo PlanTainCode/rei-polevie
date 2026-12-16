@@ -33,6 +33,7 @@ export function buildReportIeiFillData(params: {
   objectName: string;
   documentNumber?: string | null;
   objectAddress?: string | null;
+  objectAddressManual?: boolean;
   clientName?: string | null;
   clientAddress?: string | null;
   samplingDate?: Date | null;
@@ -70,10 +71,11 @@ export function buildReportIeiFillData(params: {
     String(section1?.surveyStage || '').trim() ||
     'Инженерные изыскания для подготовки проектной документации';
 
-  const locationFromTz = resolveProgramIeiLocation12({
+  const location = resolveProgramIeiLocation12({
     objectName,
     objectLocation: section1?.objectLocation,
     projectAddress: params.objectAddress,
+    objectAddressManual: params.objectAddressManual,
   });
   const nearbyText = buildNearbyText(params.nearby || {});
 
@@ -118,12 +120,12 @@ export function buildReportIeiFillData(params: {
       operator.isLandscapingOnly === true ||
       extras?.isLandscapingOnly === true ||
       isLandscapingOnly(urban),
-    isMoscow: isMoscowAddress(objectName, locationFromTz, params.objectAddress),
+    isMoscow: params.objectAddressManual ? isMoscowAddress(location) : isMoscowAddress(objectName, location, params.objectAddress),
     hasWaterSamples: params.hasWaterSamples ?? hasWaterFromOrderFlags(orderFlags),
     hasBuildingSurvey,
     buildingDescription:
       operator.buildingDescription || extras?.buildingDescription || undefined,
-    locationText: extras?.locationText || locationFromTz,
+    locationText: params.objectAddressManual ? location : extras?.locationText || location,
     nearbyText,
     socialInfrastructureText: social,
     waterObjectText: String(operator.waterObjectText || extras?.waterObjectText || '').trim(),

@@ -34,7 +34,7 @@ import { DistanceService } from '../distance/distance.service';
 import { AiService } from '../ai/ai.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateSampleDto } from './dto/create-sample.dto';
-import { CreateProjectDto, UpdateSampleDto, UpdatePhotoDto, ReorderPhotosDto, GenerateAlbumDto, UpdateProgramIeiDto, UpdatePlatformCoordinatesDto, CreatePhotoAlbumDto, UpdatePhotoAlbumDto } from './dto/project.dto';
+import { CreateProjectDto, UpdateProjectAddressDto, UpdateSampleDto, UpdatePhotoDto, ReorderPhotosDto, GenerateAlbumDto, UpdateProgramIeiDto, UpdatePlatformCoordinatesDto, CreatePhotoAlbumDto, UpdatePhotoAlbumDto } from './dto/project.dto';
 
 // Multer config для документов Word
 const documentsStorage = diskStorage({
@@ -134,6 +134,15 @@ export class ProjectsController {
     files: { tz?: Express.Multer.File[]; order?: Express.Multer.File[] },
   ) {
     return this.projectsService.update(id, dto, files, req.user.userId);
+  }
+
+  @Patch(':id/address')
+  async updateAddress(
+    @Request() req: { user: { userId: string } },
+    @Param('id') id: string,
+    @Body() dto: UpdateProjectAddressDto,
+  ) {
+    return this.projectsService.updateAddress(id, dto.objectAddress, req.user.userId);
   }
 
   @Delete(':id')

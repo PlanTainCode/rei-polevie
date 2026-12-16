@@ -10,6 +10,7 @@ export interface Project {
   // Извлечённые данные
   objectName: string | null;
   objectAddress: string | null;
+  objectAddressManual?: boolean;
   objectPurpose: string | null;
   documentNumber: string | null;
   samplingDate?: string | null;
@@ -455,6 +456,13 @@ export const projectsApi = {
         'Content-Type': 'multipart/form-data',
       },
     });
+    return response.data;
+  },
+
+  updateAddress: async (id: string, objectAddress: string) => {
+    const response = await apiClient.patch<Pick<Project, 'objectAddress' | 'objectAddressManual'>>(
+      `/projects/${id}/address`, { objectAddress },
+    );
     return response.data;
   },
 

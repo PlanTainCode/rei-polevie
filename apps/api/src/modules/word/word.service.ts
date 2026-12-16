@@ -914,6 +914,10 @@ export class WordService {
       };
     }
 
+    if (project.objectAddressManual && project.objectAddress) {
+      section1Data.objectLocation = project.objectAddress;
+    }
+
     // П.3.1 (краткая физико-географическая характеристика) - определяем по адресу/местоположению
     {
       // Собираем адрес и наименование объекта для определения района
@@ -1957,7 +1961,7 @@ export class WordService {
 
     let landscapeFromProgram = '';
     try {
-      const textFor31 = [objectName, project.objectAddress, section1Data?.objectLocation]
+      const textFor31 = [objectName, project.objectAddress, project.objectAddressManual ? null : section1Data?.objectLocation]
         .filter(Boolean)
         .join('\n');
       if (textFor31.trim()) {
@@ -1972,6 +1976,7 @@ export class WordService {
       objectName,
       documentNumber: project.documentNumber,
       objectAddress: project.objectAddress,
+      objectAddressManual: project.objectAddressManual,
       clientName: project.clientName,
       clientAddress: project.clientAddress,
       samplingDate: project.samplingDate,
@@ -2237,11 +2242,12 @@ export class WordService {
     // РАЗДЕЛ 1 — paraId-замены (для полей которые не HYPERLINK)
     // ═══════════════════════════════════════════════════════
 
-    // 1.2 Местоположение объекта — точный адрес из наименования, если есть
+    // 1.2 Местоположение объекта
     const objectLocation = resolveProgramIeiLocation12({
       objectName: project.objectName || section1Data.objectName || project.name,
       objectLocation: section1Data.objectLocation,
       projectAddress: project.objectAddress,
+      objectAddressManual: project.objectAddressManual,
     });
     if (objectLocation) {
       docXml = replaceParagraphTextByParaIdPreserveRunProps(docXml, '5FD52690', objectLocation);
@@ -2613,6 +2619,7 @@ export class WordService {
       objectName: project.objectName || section1Data.objectName || project.name,
       objectLocation: section1Data.objectLocation,
       projectAddress: project.objectAddress,
+      objectAddressManual: project.objectAddressManual,
     });
 
     const contractorGoals = extractGoalsTextFromSection1(docXml);
@@ -2755,11 +2762,12 @@ export class WordService {
     // objectName: БЕРЁМ ИЗ БАЗЫ (project.objectName), как было раньше. AI только запасной вариант.
     const objectName = String(project.objectName || aiData?.objectName || project.name || '').trim();
 
-    // п.1.2: точный адрес из наименования; в БД по-прежнему краткое Москва/не Москва
+    // п.1.2 Местоположение объекта
     const addressFor12 = resolveProgramIeiLocation12({
       objectName,
       objectLocation: aiData?.objectLocation,
       projectAddress: project.objectAddress,
+      objectAddressManual: project.objectAddressManual,
     });
 
     return {

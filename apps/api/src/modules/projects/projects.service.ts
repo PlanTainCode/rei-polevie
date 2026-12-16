@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { detectRegionFromAddress } from '../inquiry-requests/inquiry-requests.types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CompaniesService } from '../companies/companies.service';
 import { AiService, ServiceMatch } from '../ai/ai.service';
@@ -69,6 +70,57 @@ export class ProjectsService {
     return project;
   }
 
+  async updateAddress(id: string, value: string, userId: string) {
+    const project = await this.findById(id, userId);
+    if (!project.canEdit) throw new ForbiddenException('Нет прав на редактирование проекта');
+
+    const objectAddress = value.trim().replace(/\s+/g, ' ');
+    if (!objectAddress) throw new BadRequestException('Укажите адрес объекта');
+    const region = detectRegionFromAddress(objectAddress);
+    const [updated] = await this.prisma.$transaction([
+      this.prisma.project.update({
+        where: { id },
+        // Без отдельной версии для справок генератор берёт адрес из карточки без обработки ИИ.
+        data: { objectAddress, objectAddressManual: true, inquiryAddress: null },
+        select: { objectAddress: true, objectAddressManual: true },
+      }),
+      // Наборы ведомств Москвы и области не пересекаются. Сохраняем реквизиты и историю файлов.
+      this.prisma.inquiryRequest.updateMany({
+        where: { projectId: id, region: { not: region } },
+        data: { region, selectedInquiries: [] },
+      }),
+    ]);
+    return updated;
+  }
+
+  private async extractAddress(parsed: { address: string; objectName: string }, text: string) {
+    try {
+      const aiAddress = await this.aiService.extractObjectAddress(parsed.objectName, text);
+      if (aiAddress && aiAddress.length > parsed.address.length) return aiAddress.trim();
+    } catch (err) {
+      console.error('Error extracting address:', err);
+    }
+    return parsed.address.trim();
+  }
+
+  private async saveProcessedData(projectId: string, data: Record<string, unknown>, address?: string) {
+    if (address) {
+      let inquiryAddress: string | null = null;
+      try {
+        inquiryAddress = await this.aiService.formatAddressForInquiries(address) || null;
+      } catch (err) {
+        console.error('Error formatting inquiry address:', err);
+      }
+      // Пользователь мог сохранить адрес, пока выполнялся разбор файлов.
+      const { count } = await this.prisma.project.updateMany({
+        where: { id: projectId, objectAddressManual: false },
+        data: { ...data, objectAddress: address, inquiryAddress },
+      });
+      if (count) return;
+    }
+    await this.prisma.project.update({ where: { id: projectId }, data });
+  }
+
   /**
    * Обрабатывает документы проекта через AI и сохраняет результаты
    */
@@ -119,20 +171,9 @@ export class ProjectsService {
     // Извлекаем номер документа
     const documentNumber = this.extractDocumentNumber(combinedText, extractedData.numbers);
 
-    // Извлекаем адрес через AI (если не найден парсером или неполный)
-    let objectAddress = extractedData.address || '';
-    try {
-      const aiAddress = await this.aiService.extractObjectAddress(
-        extractedData.objectName,
-        combinedText,
-      );
-      // Используем AI адрес если он найден и более информативный
-      if (aiAddress && (!objectAddress || aiAddress.length > objectAddress.length)) {
-        objectAddress = aiAddress;
-      }
-    } catch (err) {
-      console.error('Error extracting address:', err);
-    }
+    const objectAddress = project.objectAddressManual
+      ? project.objectAddress || ''
+      : await this.extractAddress(extractedData, combinedText);
 
     // Извлекаем название заказчика ТОЛЬКО через AI из ТЗ (парсер таблиц даёт мусор)
     let clientName = '';
@@ -234,21 +275,8 @@ export class ProjectsService {
     }
 
     // objectAddress: обновляем только если нашли непустой адрес и он не хуже текущего
-    const nextAddress = String(objectAddress || '').trim();
     const currentAddress = String(project.objectAddress || '').trim();
-    if (nextAddress && (!currentAddress || nextAddress.length >= currentAddress.length)) {
-      updateData.objectAddress = nextAddress;
-      
-      // Форматируем адрес для справок (район ОКРУГ г.Москвы, улица)
-      try {
-        const inquiryAddress = await this.aiService.formatAddressForInquiries(nextAddress);
-        if (inquiryAddress) {
-          updateData.inquiryAddress = inquiryAddress;
-        }
-      } catch (err) {
-        console.error('Error formatting inquiry address:', err);
-      }
-    }
+    const useAddress = !project.objectAddressManual && objectAddress.length >= currentAddress.length;
 
     // clientName/clientAddress: обновляем только если непустые (приоритет у данных из ТЗ)
     const nextClientName = String(clientName || '').trim();
@@ -268,10 +296,7 @@ export class ProjectsService {
       updateData.services = uniqueServices as unknown as object;
     }
 
-    await this.prisma.project.update({
-      where: { id: projectId },
-      data: updateData,
-    });
+    await this.saveProcessedData(projectId, updateData, useAddress ? objectAddress : undefined);
 
     // Сохраняем координаты из ТЗ в ProgramIei (для ссылки на Яндекс.Карты), если они ещё не сохранены
     if (extractedData.coordinates?.lat && extractedData.coordinates?.lon) {
@@ -777,19 +802,9 @@ export class ProjectsService {
       coordinates: tzData?.extractedData?.coordinates || null,
     };
 
-    // Извлекаем адрес через AI (приоритет у ТЗ)
-    let objectAddress = extractedData.address || '';
-    try {
-      const aiAddress = await this.aiService.extractObjectAddress(
-        extractedData.objectName,
-        tzText,
-      );
-      if (aiAddress && (!objectAddress || aiAddress.length > objectAddress.length)) {
-        objectAddress = aiAddress;
-      }
-    } catch (err) {
-      console.error('Error extracting address:', err);
-    }
+    const objectAddress = project.objectAddressManual
+      ? project.objectAddress || ''
+      : await this.extractAddress(extractedData, tzText);
 
     // Извлекаем название заказчика ТОЛЬКО через AI из ТЗ
     let clientName = '';
@@ -830,22 +845,6 @@ export class ProjectsService {
       updateData.objectName = nextObjectName;
     }
 
-    // objectAddress: обновляем если нашли
-    const nextAddress = String(objectAddress || '').trim();
-    if (nextAddress) {
-      updateData.objectAddress = nextAddress;
-      
-      // Форматируем адрес для справок (район ОКРУГ г.Москвы, улица)
-      try {
-        const inquiryAddress = await this.aiService.formatAddressForInquiries(nextAddress);
-        if (inquiryAddress) {
-          updateData.inquiryAddress = inquiryAddress;
-        }
-      } catch (err) {
-        console.error('Error formatting inquiry address:', err);
-      }
-    }
-
     // clientName/clientAddress: обновляем только если непустые (данные из ТЗ через AI)
     const nextClientName = String(clientName || '').trim();
     if (nextClientName) updateData.clientName = nextClientName;
@@ -857,10 +856,7 @@ export class ProjectsService {
       updateData.objectPurpose = objectPurpose;
     }
 
-    await this.prisma.project.update({
-      where: { id: projectId },
-      data: updateData,
-    });
+    await this.saveProcessedData(projectId, updateData, project.objectAddressManual ? undefined : objectAddress);
 
     // Обновляем координаты в ProgramIei если есть
     if (extractedData.coordinates?.lat && extractedData.coordinates?.lon) {

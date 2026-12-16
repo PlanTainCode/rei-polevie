@@ -7,6 +7,12 @@ export class CreateProjectDto {
   name: string;
 }
 
+export class UpdateProjectAddressDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Укажите адрес объекта' })
+  objectAddress: string;
+}
+
 export class UpdateSampleDto {
   @IsString()
   @IsOptional()

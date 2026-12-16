@@ -47,12 +47,14 @@ export function extractPreciseLocationFromObjectName(objectName: string): string
   return null;
 }
 
-/** Адрес для п.1.2: точный из наименования, иначе краткий из ТЗ/проекта. */
+/** Ручной адрес приоритетнее автоматического разбора наименования и ТЗ. */
 export function resolveProgramIeiLocation12(params: {
   objectName?: string | null;
   objectLocation?: string | null;
   projectAddress?: string | null;
+  objectAddressManual?: boolean;
 }): string {
+  if (params.objectAddressManual && params.projectAddress?.trim()) return params.projectAddress.trim();
   const precise = extractPreciseLocationFromObjectName(params.objectName || '');
   if (precise) return precise;
   return String(params.objectLocation || params.projectAddress || '').trim();

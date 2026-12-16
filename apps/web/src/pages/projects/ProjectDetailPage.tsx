@@ -33,7 +33,7 @@ import {
   FlaskConical,
   Check,
 } from 'lucide-react';
-import { projectsApi, type GenerateExcelResult, type ExcelGenerateMode } from '@/api/projects';
+import { projectsApi, type Project, type GenerateExcelResult, type ExcelGenerateMode } from '@/api/projects';
 import { indicatorsApi } from '@/api/indicators';
 import { MaedProtocols } from '@/pages/indicators/MaedProtocols';
 import { Button, Input, Card, CardHeader, CardTitle, CardContent, Select } from '@/components/ui';
@@ -559,7 +559,7 @@ export function ProjectDetailPage() {
       </Card>
 
       {/* Извлечённые данные */}
-      {project.processedAt && (
+      {(project.processedAt || project.canEdit || project.objectAddress) && (
         <Card className="mb-6">
           <CardHeader>
             <CardTitle>Данные объекта</CardTitle>
@@ -569,9 +569,7 @@ export function ProjectDetailPage() {
               {project.objectName && (
                 <DataField icon={FolderOpen} label="Название объекта" value={project.objectName} />
               )}
-              {project.objectAddress && (
-                <DataField icon={MapPin} label="Адрес" value={project.objectAddress} />
-              )}
+              <ProjectAddressField key={project.id} project={project} />
               {project.objectPurpose && (
                 <DataField icon={Target} label="Назначение" value={project.objectPurpose} />
               )}
@@ -1377,6 +1375,80 @@ function FileItem({
           )
         )}
       </div>
+    </div>
+  );
+}
+
+function ProjectAddressField({ project }: { project: Project }) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState<string | null>(null);
+  const { id, objectAddress, canEdit } = project;
+  const save = useMutation({
+    mutationFn: (address: string) => projectsApi.updateAddress(id, address),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<Project>(['project', id], current => current && { ...current, ...updated });
+      setDraft(null);
+      queryClient.invalidateQueries({ queryKey: ['project'] });
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['inquiry-available', id] });
+      queryClient.invalidateQueries({ queryKey: ['inquiry-request', id] });
+    },
+  });
+
+  if (canEdit && draft !== null) {
+    return (
+      <form
+        className="space-y-2 rounded-lg bg-[var(--bg-tertiary)] p-3 md:col-span-2"
+        onSubmit={event => {
+          event.preventDefault();
+          if (draft.trim() && !save.isPending) save.mutate(draft.trim());
+        }}
+        onKeyDown={event => {
+          if (event.key === 'Escape' && !save.isPending) setDraft(null);
+        }}
+      >
+        <label htmlFor="project-address" className="block text-sm font-medium">Адрес</label>
+        <textarea
+          id="project-address"
+          rows={2}
+          autoFocus
+          required
+          disabled={save.isPending}
+          value={draft}
+          onChange={event => setDraft(event.target.value)}
+          placeholder="Введите адрес объекта"
+          className="block w-full resize-y rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 text-sm focus:border-primary-500 focus:outline-none"
+        />
+        <p className="text-xs text-[var(--text-secondary)]">
+          Адрес сохранится при обновлении ТЗ. Чтобы он попал в готовые документы, сформируйте их заново.
+          При смене региона нужно будет заново выбрать справки.
+        </p>
+        {save.isError && <p role="alert" className="text-sm text-red-400">Не удалось сохранить адрес. Попробуйте ещё раз.</p>}
+        <div className="flex items-center gap-2">
+          <Button type="submit" size="sm" isLoading={save.isPending} disabled={!draft.trim()}>Сохранить</Button>
+          <Button type="button" size="sm" variant="ghost" disabled={save.isPending} onClick={() => setDraft(null)}>
+            Отмена
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <div className="flex items-start gap-3 rounded-lg bg-[var(--bg-tertiary)] p-3">
+      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary-400" />
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-[var(--text-secondary)]">Адрес</p>
+        <p className="break-words text-sm font-medium">{objectAddress || 'Не указан'}</p>
+      </div>
+      {canEdit && (
+        <Button
+          variant="ghost" size="sm" aria-label="Изменить адрес" title="Изменить адрес"
+          onClick={() => { save.reset(); setDraft(objectAddress || ''); }}
+        >
+          <Edit3 className="h-4 w-4" />
+        </Button>
+      )}
     </div>
   );
 }

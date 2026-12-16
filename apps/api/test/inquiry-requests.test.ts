@@ -57,8 +57,8 @@ for (const region of ['MOSCOW', 'MOSCOW_OBLAST'] as const) {
       test(`${inquiry.id} — ${withExtension ? 'с добавочным' : 'старая заявка без добавочного'}`, async () => {
         const project = {
           objectName: 'Участок «А & Б» <сети>',
-          objectAddress: 'Резервный адрес',
-          inquiryAddress: 'Тестоград, ул. Садовая, д. 17',
+          objectAddress: withExtension ? 'Тестоград, ул. Новая, д. 5' : 'Резервный адрес',
+          inquiryAddress: withExtension ? null : 'Тестоград, ул. Садовая, д. 17',
         };
         const service = new InquiryRequestsService({
           project: { findUnique: async () => project },
@@ -95,7 +95,8 @@ for (const region of ['MOSCOW', 'MOSCOW_OBLAST'] as const) {
         expect(paragraphs.slice(0, -2).filter(p => p.includes('+7'))).toEqual(['+7 495 225-7127']);
         const body = paragraphs.join('\n');
         expect(body).toContain('Участок «А &amp; Б» &lt;сети&gt;');
-        expect(body).toContain(project.inquiryAddress);
+        expect(body).toContain(project.inquiryAddress ?? project.objectAddress);
+        expect(body).not.toContain('Резервный адрес');
         expect(body).not.toMatch(/Куровское|Селигерск|Дорогомилово|Нерская|Барклая|Отрадное|Штефанова|Ермолов|доб\.114|50:24:0070101/);
         const tail = xml.slice(xml.lastIndexOf('</w:tbl>')).match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)!;
         const director = tail.findIndex(p => p.includes('Директор'));

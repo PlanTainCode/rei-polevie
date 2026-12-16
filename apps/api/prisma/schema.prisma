@@ -138,6 +138,7 @@ model Project {
   // Извлечённые данные (из AI анализа)
   objectName       String?       // Название объекта из документов
   objectAddress    String?       // Адрес объекта
+  objectAddressManual Boolean @default(false) // Ручной адрес сохраняется при повторной обработке документов
   inquiryAddress   String?       // Адрес для справок (формат: район ОКРУГ г.Москвы, улица)
   objectPurpose    String?       // Назначение объекта
   documentNumber   String?       // Полный номер документа (801-110-25)
