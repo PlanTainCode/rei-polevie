@@ -21,7 +21,6 @@ import {
   REGION_CODES,
   SPECIFIC_SOILS,
   createEmptyModel,
-  normsWithImportedDocuments,
   emptyDocument,
   emptySurvey,
   textBlock,
@@ -96,7 +95,6 @@ interface ExtractedTz {
   specificSoils?: string[];
   boundariesText?: string;
   additionalRequirements?: string[];
-  normativeDocuments?: string[];
   providedDocuments?: string[];
 }
 
@@ -174,7 +172,6 @@ export class TzXmlExtractorService {
   "dangerousProcesses": [], "dangerousProcessesText": "", "specificSoils": [],
   "boundariesText": "описание границ площадки/трассы",
   "additionalRequirements": ["дополнительные требования к отдельным видам работ"],
-  "normativeDocuments": ["перечень НД"],
   "providedDocuments": ["перечень предоставляемых заказчиком материалов"]
 }`;
 
@@ -384,12 +381,6 @@ export class TzXmlExtractorService {
     if (s(e.boundariesText)) {
       model.boundaries.areaOutWorks = textBlock([s(e.boundariesText)]);
       mark('boundaries.areaOutWorks', 'описание границ');
-    }
-    const norms = list(e.normativeDocuments);
-    if (norms.length) {
-      model.requirements.usedNorms = normsWithImportedDocuments(norms);
-      model.enabled.usedNorms = true;
-      mark('requirements.usedNorms', 'нормативные документы');
     }
     const provided = list(e.providedDocuments);
     if (provided.length) {

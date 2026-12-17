@@ -15,7 +15,6 @@ import {
   SCALES,
   SPECIAL_SURVEY_TYPES,
   createEmptyModel,
-  normsWithImportedDocuments,
   emptyDocument,
   emptyOrganization,
   emptyEntrepreneur,
@@ -527,13 +526,6 @@ export function parseDesignAssignment(xml: string): DesignParseResult {
       mark('surveys');
       imported.push(`виды изысканий (${surveys.length})`);
     }
-    const norms = asArray(child(es.Norms, 'Norm')).map(str).filter(Boolean);
-    if (norms.length) {
-      model.requirements.usedNorms = normsWithImportedDocuments(norms);
-      model.enabled.usedNorms = true;
-      mark('requirements.usedNorms');
-      imported.push('перечень нормативных документов');
-    }
     const addresses = asArray(es.Address);
     const first = addresses[0];
     if (first) {
@@ -550,9 +542,8 @@ export function parseDesignAssignment(xml: string): DesignParseResult {
       const docs = initial.documents.filter((d) => reuse.includes(d.id));
       if (docs.length) {
         model.requirements.archivalMaterials = { documents: docs.map((d) => ({ ...d, id: `${d.id}-arch` })) };
-        model.enabled.archivalMaterials = true;
         mark('requirements.archivalMaterials');
-        imported.push('материалы изысканий прошлых лет');
+        imported.push('материалы изысканий прошлых лет (блок выключен по умолчанию)');
       }
     }
   }

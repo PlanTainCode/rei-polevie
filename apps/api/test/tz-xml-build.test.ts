@@ -14,11 +14,42 @@ test('пустая модель не проходит проверку и наз
   expect(blocks.has('availableDocuments')).toBe(true);
 });
 
-test('новое ЗИИ получает 17 отдельных нормативов, в XML попадает отредактированный список', () => {
+test('новое ЗИИ получает типовые требования и представителя застройщика, правки остаются в своём задании', () => {
+  const model = createEmptyModel();
+  const q = model.requirements;
+  expect(model.enabled).toMatchObject({
+    suggestionsRecommendation: false, archivalMaterials: false, modelFormat: false, usedNorms: true,
+  });
+  expect(q.scientificSupport.paragraphs).toEqual(['Не требуется']);
+  expect(q.accuracySecurity.paragraphs).toHaveLength(3);
+  expect(q.accuracySecurity.paragraphs[2]).toContain('ГОСТ Р 8.000-2015');
+  expect(q.forecastChangesNaturalConditions.paragraphs[0]).toContain('опасных гидрометеорологических процессов');
+  expect(q.controlQuality.inside?.paragraphs).toHaveLength(3);
+  expect(q.compositionOrderTransfer.paragraphs).toHaveLength(5);
+  const xml = new XMLParser().parse(buildTzXml(model, { images: {} }));
+  const req = xml.Document.Content.Requirements;
+  expect(req.CompositionOrderTransfer.Text).toEqual(q.compositionOrderTransfer.paragraphs);
+  expect(req.ControlQuality.OutsideControlQuality.Description.Text).toBe('Внешний контроль осуществляется застройщиком.');
+  expect(req.ControlQuality.OutsideControlQuality.DeveloperControl.Representative).toEqual({
+    Surname: 'Кондратов', Name: 'Дмитрий', Patronymic: 'Петрович', Email: 'mgts@mgts.ru',
+  });
+  q.controlQuality.outside!.representatives[0].surname = 'Иванов';
+  q.compositionOrderTransfer.paragraphs[0] = 'По договору';
+  const edited = buildTzXml(model, { images: {} });
+  expect(edited).toContain('<Surname>Иванов</Surname>');
+  expect(edited).toContain('<Text>По договору</Text>');
+  const next = createEmptyModel().requirements;
+  expect(next.controlQuality.outside!.representatives[0].surname).toBe('Кондратов');
+  expect(next.compositionOrderTransfer.paragraphs[0]).toContain('инженерно-гидрометеорологические');
+});
+
+test('новое ЗИИ получает 16 отдельных нормативов, в XML попадает отредактированный список', () => {
   const model = createEmptyModel();
   const norms = model.requirements.usedNorms;
   expect(model.enabled.usedNorms).toBe(true);
-  expect(norms).toHaveLength(17);
+  expect(norms).toHaveLength(16);
+  expect(norms.join(' ')).not.toContain('1387-ПП');
+  expect(norms[15]).toContain('1386-ПП');
   expect(norms.every((norm) => !/^\s*[-–—]/.test(norm))).toBe(true);
   const [removed] = norms.splice(1, 1);
   norms.push('Документ заказчика');
