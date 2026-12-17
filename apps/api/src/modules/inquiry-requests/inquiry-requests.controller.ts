@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { InquiryRequestsService } from './inquiry-requests.service';
 import { EmailService } from '../email/email.service';
@@ -117,14 +117,14 @@ export class InquiryRequestsController {
       throw new NotFoundException('Запрос справок не найден');
     }
 
-    const fileExists = inquiryRequest.generatedFiles?.some(
+    const file = inquiryRequest.generatedFiles?.find(
       (f) => f.fileName === fileName,
     );
-    if (!fileExists) {
+    if (!file) {
       throw new NotFoundException('Файл не найден');
     }
 
-    const { path, exists } = await this.inquiryRequestsService.getGeneratedFile(fileName);
+    const { path, exists } = await this.inquiryRequestsService.getGeneratedFile(file.storageName ?? file.fileName);
     if (!exists) {
       throw new NotFoundException('Файл не найден на сервере');
     }

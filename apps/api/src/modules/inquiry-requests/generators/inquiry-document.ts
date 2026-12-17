@@ -134,7 +134,7 @@ function bindStampToDirector(zip: PizZip, xml: string): string {
   return updated;
 }
 
-function fillExecutor(xml: string, executor: Executor | undefined): string {
+function fillExecutor(xml: string, executor: Executor | undefined, keepRequisites: boolean): string {
   const name = executor?.name?.trim();
   const phone = executor?.phone?.trim();
   const extension = executor?.extension?.trim();
@@ -142,11 +142,14 @@ function fillExecutor(xml: string, executor: Executor | undefined): string {
   let pairs = 0;
   let expectPhone = false;
 
-  // В московских бланках три пары, в областных одна. Телефон в таблице
-  // реквизитов может совпадать с телефоном исполнителя, его не заменяем.
-  const tableEnd = xml.lastIndexOf('</w:tbl>');
-  if (tableEnd < 0) throw new Error('В бланке отсутствует таблица реквизитов');
-  const start = tableEnd + '</w:tbl>'.length;
+  // В бланках таблица отделяет текст письма от списка приложений и подписи.
+  // Удаляем только реквизиты, даже если в бланк добавят другие таблицы.
+  const table = [...xml.matchAll(/<w:tbl\b[^>]*>[\s\S]*?<\/w:tbl>/g)].find(([block]) => {
+    const text = textOf(block);
+    return text.includes('Полное наименование') && text.includes('ИНН') && text.includes('КПП');
+  });
+  if (!table) throw new Error('В бланке отсутствует таблица реквизитов');
+  const start = table.index + table[0].length;
   const result = xml.slice(start).replace(paragraphPattern, paragraph => {
     const text = textOf(paragraph).trim();
     if (expectPhone) {
@@ -184,7 +187,7 @@ function fillExecutor(xml: string, executor: Executor | undefined): string {
       .replace('<w:jc w:val="both"/>', '<w:jc w:val="left"/>');
   });
   if (!pairs || expectPhone) throw new Error('Неполный блок исполнителя в шаблоне заявки');
-  return xml.slice(0, start) + result;
+  return xml.slice(0, keepRequisites ? start : table.index) + result;
 }
 
 // В ДПиООС название и вводная фраза находятся в одном w:r. Отделяем
@@ -228,8 +231,7 @@ function fillRequest(paragraph: string, params: InquiryParams): string {
   return replaceBoldField(paragraph, /(?<=изысканиям по объекту: ).+$/, object + ending);
 }
 
-function fillFields(xml: string, params: InquiryParams, order: number): string {
-  const number = `ЭА-1-${params.numberMiddle.trim()}-${params.year}-${order}`;
+function fillFields(xml: string, params: InquiryParams, number: string): string {
   let headerFound = false;
   let requestFound = false;
   const filled = xml.replace(paragraphPattern, paragraph => {
@@ -266,25 +268,28 @@ function fillFields(xml: string, params: InquiryParams, order: number): string {
   );
 }
 
-export function createInquiryGenerator(prefix: string) {
+export function createInquiryGenerator(prefix: string, { keepRequisites = false } = {}) {
   return async (templatePath: string, outputDir: string, params: InquiryParams): Promise<InquiryResult> => {
     const zip = new PizZip(await readFile(templatePath));
     const order = params.order ?? Number.parseInt(basename(templatePath), 10);
     if (!Number.isInteger(order)) throw new Error('Не задан порядковый номер заявки');
+    const number = `ЭА-1-${params.numberMiddle.trim()}-${params.year}-${order}`;
     let xml = zip.file('word/document.xml')!.asText();
     xml = bindStampToDirector(zip, xml);
     fillPageCount(zip);
-    xml = fillExecutor(xml, params.executors[0]);
-    xml = fillFields(xml, params, order);
+    xml = fillExecutor(xml, params.executors[0], keepRequisites);
+    xml = fillFields(xml, params, number);
     xml = cleanupDocument(xml)
       .replace(/<w:highlight w:val="green"\/>/g, '')
       .replace(/<w:color w:val="FF0000"\/>/g, '')
       .replace(/<w:u w:val="(?:single|wave)"\/>/g, '');
     zip.file('word/document.xml', xml);
     const buffer = zip.generate({ type: 'nodebuffer', compression: 'DEFLATE' });
-    const safeName = params.objectName.replace(/[^a-zA-Zа-яА-ЯёЁ0-9\s]/g, '').slice(0, 30).trim();
-    const fileName = `${prefix}_${safeName}_${Date.now()}.docx`;
-    const filePath = join(outputDir, fileName);
+    const safeNumber = number.replace(/[^a-zA-Zа-яА-ЯёЁ0-9._ -]/g, '-');
+    const safeName = params.objectName.replace(/[^a-zA-Zа-яА-ЯёЁ0-9\s]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30).trim();
+    const fileName = [safeNumber, prefix, safeName].filter(Boolean).join('_') + '.docx';
+    // У разных объектов и повторных генераций могут совпасть номера и названия.
+    const filePath = join(outputDir, `${randomUUID()}.docx`);
     await mkdir(outputDir, { recursive: true });
     await writeFile(filePath, buffer);
     return { fileName, filePath, buffer };

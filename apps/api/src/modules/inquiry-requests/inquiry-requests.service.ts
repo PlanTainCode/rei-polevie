@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
-import { join } from 'path';
+import { basename, join } from 'path';
 import { mkdir, writeFile, readFile } from 'fs/promises';
 import PizZip = require('pizzip');
 import { PrismaService } from '../../prisma/prisma.service';
@@ -360,56 +360,30 @@ export class InquiryRequestsService {
    * - При ошибке конвертации: возвращает исходный Word файл как фоллбэк
    */
   private async processGeneratedDocument(
-    result: { fileName: string; filePath: string; buffer: Buffer },
+    result: InquiryResult,
     inquiry: InquiryType,
     attachmentPdf?: Buffer,
   ): Promise<GeneratedInquiryFile> {
+    let storageName = basename(result.filePath);
+    let fileName = result.fileName;
     try {
-      if (attachmentPdf) {
-        // Конвертируем Word в PDF и объединяем с приложением
-        this.logger.log(`Конвертация и объединение PDF для ${inquiry.id}...`);
-        const pdfResult = await processInquiryWithPdf(
-          result.filePath,
-          attachmentPdf,
-          this.outputDir,
-          result.fileName,
-        );
-
-        return {
-          inquiryId: inquiry.id,
-          inquiryName: inquiry.shortName,
-          fileName: pdfResult.fileName,
-          fileUrl: `/generated/inquiries/${pdfResult.fileName}`,
-          generatedAt: new Date().toISOString(),
-        };
-      } else {
-        // Конвертируем Word в PDF без приложения
-        this.logger.log(`Конвертация в PDF для ${inquiry.id}...`);
-        const pdfResult = await processInquiryToPdfOnly(
-          result.filePath,
-          this.outputDir,
-          result.fileName,
-        );
-
-        return {
-          inquiryId: inquiry.id,
-          inquiryName: inquiry.shortName,
-          fileName: pdfResult.fileName,
-          fileUrl: `/generated/inquiries/${pdfResult.fileName}`,
-          generatedAt: new Date().toISOString(),
-        };
-      }
+      const pdf = attachmentPdf
+        ? await processInquiryWithPdf(result.filePath, attachmentPdf, this.outputDir, storageName)
+        : await processInquiryToPdfOnly(result.filePath, this.outputDir, storageName);
+      storageName = pdf.fileName;
+      fileName = fileName.replace(/\.docx$/i, '.pdf');
     } catch (error) {
+      // При ошибке сохраняем исходный DOCX с тем же исходящим номером.
       this.logger.error(`Ошибка конвертации PDF для ${inquiry.id}:`, error);
-      // Фоллбэк: возвращаем оригинальный Word документ
-      return {
-        inquiryId: inquiry.id,
-        inquiryName: inquiry.shortName,
-        fileName: result.fileName,
-        fileUrl: `/generated/inquiries/${result.fileName}`,
-        generatedAt: new Date().toISOString(),
-      };
     }
+    return {
+      inquiryId: inquiry.id,
+      inquiryName: inquiry.shortName,
+      fileName,
+      storageName,
+      fileUrl: `/generated/inquiries/${storageName}`,
+      generatedAt: new Date().toISOString(),
+    };
   }
 
   /**
@@ -661,7 +635,7 @@ export class InquiryRequestsService {
 
     // Читаем файл
     try {
-      const filePath = join(this.outputDir, file.fileName);
+      const filePath = join(this.outputDir, file.storageName ?? file.fileName);
       const pdfBuffer = await readFile(filePath);
 
       return {

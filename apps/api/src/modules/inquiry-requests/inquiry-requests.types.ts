@@ -237,6 +237,7 @@ export interface GeneratedInquiryFile {
   inquiryId: string;
   inquiryName: string;
   fileName: string;
+  storageName?: string; // В старых записях имя на диске совпадает с fileName.
   fileUrl: string;
   generatedAt: string;
 }

@@ -98,13 +98,10 @@ export async function convertDocxToPdf(docxPath: string): Promise<Buffer> {
  * Объединяет два PDF документа
  * Первый PDF - сгенерированный из Word (вертикальная ориентация)
  * Второй PDF - загруженный пользователем (альбомная ориентация)
- *
- * @param maxGeneratedPages - максимальное количество страниц из сгенерированного PDF (по умолчанию 1)
  */
 export async function mergePdfs(
   generatedPdfBuffer: Buffer,
   uploadedPdfBuffer: Buffer,
-  maxGeneratedPages: number = 1,
 ): Promise<Buffer> {
   console.log('[PDF] Объединяю PDF файлы...');
 
@@ -113,15 +110,8 @@ export async function mergePdfs(
 
   // Загружаем сгенерированный PDF (вертикальная ориентация)
   const generatedPdf = await PDFDocument.load(generatedPdfBuffer);
-  const allPageIndices = generatedPdf.getPageIndices();
-
-  // Берём только первые N страниц (по умолчанию 1)
-  const pagesToCopy = allPageIndices.slice(0, maxGeneratedPages);
-  console.log(
-    `[PDF] Сгенерированный PDF: ${allPageIndices.length} стр., берём ${pagesToCopy.length}`,
-  );
-
-  const generatedPages = await mergedPdf.copyPages(generatedPdf, pagesToCopy);
+  // В многостраничных заявках подпись и контакты находятся на последнем листе.
+  const generatedPages = await mergedPdf.copyPages(generatedPdf, generatedPdf.getPageIndices());
 
   // Добавляем страницы из сгенерированного PDF
   for (const page of generatedPages) {
