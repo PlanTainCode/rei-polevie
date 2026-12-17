@@ -6,4 +6,4 @@
 import { createInquiryGenerator } from './inquiry-document';
 export type { Executor, InquiryParams as ZhkhGeneratorParams, InquiryResult as ZhkhGeneratorResult } from './inquiry-document';
 
-export const generateZhkhInquiry = createInquiryGenerator('ДепЖКХ');
+export const generateZhkhInquiry = createInquiryGenerator();

@@ -6,4 +6,4 @@
 import { createInquiryGenerator } from './inquiry-document';
 export type { Executor, InquiryParams as MinEcologyGeneratorParams, InquiryResult as MinEcologyGeneratorResult } from './inquiry-document';
 
-export const generateMinEcologyInquiry = createInquiryGenerator('МинЭкологии');
+export const generateMinEcologyInquiry = createInquiryGenerator();

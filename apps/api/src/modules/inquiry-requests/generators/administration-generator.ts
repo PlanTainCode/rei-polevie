@@ -6,4 +6,4 @@
 import { createInquiryGenerator } from './inquiry-document';
 export type { Executor, InquiryParams as AdministrationGeneratorParams, InquiryResult as AdministrationGeneratorResult } from './inquiry-document';
 
-export const generateAdministrationInquiry = createInquiryGenerator('Администрация');
+export const generateAdministrationInquiry = createInquiryGenerator();

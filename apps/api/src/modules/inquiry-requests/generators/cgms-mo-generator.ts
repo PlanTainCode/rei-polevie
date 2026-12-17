@@ -6,4 +6,4 @@
 import { createInquiryGenerator } from './inquiry-document';
 export type { Executor, InquiryParams as CgmsMoGeneratorParams, InquiryResult as CgmsMoGeneratorResult } from './inquiry-document';
 
-export const generateCgmsMoInquiry = createInquiryGenerator('ЦГМС_МО', { keepRequisites: true });
+export const generateCgmsMoInquiry = createInquiryGenerator({ keepRequisites: true });

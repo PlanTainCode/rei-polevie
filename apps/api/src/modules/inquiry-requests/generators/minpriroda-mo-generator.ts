@@ -6,4 +6,4 @@
 import { createInquiryGenerator } from './inquiry-document';
 export type { Executor, InquiryParams as MinprirodaMoGeneratorParams, InquiryResult as MinprirodaMoGeneratorResult } from './inquiry-document';
 
-export const generateMinprirodaMoInquiry = createInquiryGenerator('МинПриродыМО');
+export const generateMinprirodaMoInquiry = createInquiryGenerator();

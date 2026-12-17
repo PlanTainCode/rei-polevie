@@ -19,6 +19,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { InquiryRequestsService } from './inquiry-requests.service';
 import { EmailService } from '../email/email.service';
 import {
+  getInquiriesByRegion,
   type UpdateInquiryRequestDto,
   type GenerateInquiriesDto,
 } from './inquiry-requests.types';
@@ -117,9 +118,12 @@ export class InquiryRequestsController {
       throw new NotFoundException('Запрос справок не найден');
     }
 
-    const file = inquiryRequest.generatedFiles?.find(
-      (f) => f.fileName === fileName,
-    );
+    // После смены региона одноимённые письма могут относиться к разным ведомствам.
+    const matches = inquiryRequest.generatedFiles?.filter(f => f.fileName === fileName) ?? [];
+    const forms = getInquiriesByRegion(inquiryRequest.region);
+    const file = matches.length > 1
+      ? matches.find(f => forms.some(form => form.id === f.inquiryId))
+      : matches[0];
     if (!file) {
       throw new NotFoundException('Файл не найден');
     }

@@ -6,4 +6,4 @@
 import { createInquiryGenerator } from './inquiry-document';
 export type { Executor, InquiryParams as GuKnMoGeneratorParams, InquiryResult as GuKnMoGeneratorResult } from './inquiry-document';
 
-export const generateGuKnMoInquiry = createInquiryGenerator('ГУ_КН_МО');
+export const generateGuKnMoInquiry = createInquiryGenerator();

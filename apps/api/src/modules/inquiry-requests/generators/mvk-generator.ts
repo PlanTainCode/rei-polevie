@@ -6,4 +6,4 @@
 import { createInquiryGenerator } from './inquiry-document';
 export type { Executor, InquiryParams as MvkGeneratorParams, InquiryResult as MvkGeneratorResult } from './inquiry-document';
 
-export const generateMvkInquiry = createInquiryGenerator('МВК_ЗСО');
+export const generateMvkInquiry = createInquiryGenerator();

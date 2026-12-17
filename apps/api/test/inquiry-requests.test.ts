@@ -36,7 +36,7 @@ test('при объединении все страницы письма иду�
 
 test('скачивание и вложение используют имя письма, в том числе для старых файлов', async () => {
   const files = [
-    { inquiryId: 'DKN', fileName: 'ЭА-1-007-26-2_ДКН_Участок.pdf', storageName: 'unique.pdf' },
+    { inquiryId: 'DKN', fileName: 'ЭА-1-007-26-2.pdf', storageName: 'unique.pdf' },
     { inquiryId: 'DPOOS', fileName: 'ДПиООС_Участок_123456.pdf' },
   ];
   const request = { generatedFiles: files, createdAt: new Date(), updatedAt: new Date() };
@@ -58,6 +58,26 @@ test('скачивание и вложение используют имя пи�
     expect(email?.fileName).toBe(file.fileName);
     expect(email?.pdfBuffer.toString()).toBe(file.inquiryId);
   }
+});
+
+test('при совпадении номеров скачивается письмо для текущего региона', async () => {
+  const fileName = 'ЭА-1-007-26-2.pdf';
+  const request = {
+    region: 'MOSCOW_OBLAST',
+    generatedFiles: [
+      { inquiryId: 'DKN', fileName, storageName: 'city.pdf' },
+      { inquiryId: 'MSH_VETERINARY', fileName, storageName: 'oblast.pdf' },
+    ],
+  };
+  const controller = new InquiryRequestsController({
+    get: async () => request,
+    getGeneratedFile: async (path: string) => ({ path, exists: true }),
+  } as any, {} as any);
+  let download: string[] = [];
+  await controller.download('test', fileName, {
+    download: (...args: string[]) => { download = args; },
+  } as any);
+  expect(download).toEqual(['oblast.pdf', fileName]);
 });
 
 test.skipIf(!Bun.which('soffice'))('ДКН с длинным названием и адресом помещается на одном листе', async () => {
@@ -112,8 +132,7 @@ for (const region of ['MOSCOW', 'MOSCOW_OBLAST'] as const) {
           templateDir: join(import.meta.dir, '../templates'),
           outputDir,
           processGeneratedDocument: async ({ buffer, fileName }: InquiryResult, { id }: InquiryType) => {
-            expect(fileName.startsWith(`ЭА-1-007-27-${inquiry.order}_`)).toBe(true);
-            expect(fileName.endsWith('_Участок А Б сети.docx')).toBe(true);
+            expect(fileName).toBe(`ЭА-1-007-27-${inquiry.order}.docx`);
             const zip = new PizZip(buffer);
             xml = zip.file('word/document.xml')!.asText();
             expect(zip.file(/^word\/footer\d+\.xml$/).some(f => f.asText().includes('NUMPAGES'))).toBe(true);

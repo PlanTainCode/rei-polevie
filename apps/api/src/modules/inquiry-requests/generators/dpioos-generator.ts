@@ -6,4 +6,4 @@
 import { createInquiryGenerator } from './inquiry-document';
 export type { Executor, InquiryParams as DpioosGeneratorParams, InquiryResult as DpioosGeneratorResult } from './inquiry-document';
 
-export const generateDpioosInquiry = createInquiryGenerator('ДПиООС');
+export const generateDpioosInquiry = createInquiryGenerator();

@@ -268,7 +268,7 @@ function fillFields(xml: string, params: InquiryParams, number: string): string 
   );
 }
 
-export function createInquiryGenerator(prefix: string, { keepRequisites = false } = {}) {
+export function createInquiryGenerator({ keepRequisites = false } = {}) {
   return async (templatePath: string, outputDir: string, params: InquiryParams): Promise<InquiryResult> => {
     const zip = new PizZip(await readFile(templatePath));
     const order = params.order ?? Number.parseInt(basename(templatePath), 10);
@@ -286,9 +286,8 @@ export function createInquiryGenerator(prefix: string, { keepRequisites = false 
     zip.file('word/document.xml', xml);
     const buffer = zip.generate({ type: 'nodebuffer', compression: 'DEFLATE' });
     const safeNumber = number.replace(/[^a-zA-Zа-яА-ЯёЁ0-9._ -]/g, '-');
-    const safeName = params.objectName.replace(/[^a-zA-Zа-яА-ЯёЁ0-9\s]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30).trim();
-    const fileName = [safeNumber, prefix, safeName].filter(Boolean).join('_') + '.docx';
-    // У разных объектов и повторных генераций могут совпасть номера и названия.
+    const fileName = `${safeNumber}.docx`;
+    // У разных объектов и повторных генераций могут совпасть исходящие номера.
     const filePath = join(outputDir, `${randomUUID()}.docx`);
     await mkdir(outputDir, { recursive: true });
     await writeFile(filePath, buffer);
