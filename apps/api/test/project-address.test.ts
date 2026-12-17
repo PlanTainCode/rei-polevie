@@ -9,7 +9,7 @@ import { emptyReportIeiSection1AiData } from '../src/modules/ai/report-iei/secti
 const moscow = 'г. Москва, ул. Садовая, д. 7';
 const oblast = 'Московская область, г. Одинцово, ул. Лесная, д. 2';
 
-function fixture() {
+function fixture(role = 'WORKER', companyId: string | null = 'company') {
   const project = {
     id: 'p', companyId: 'company', createdById: 'author', objectAddress: moscow,
     objectAddressManual: false, inquiryAddress: 'Старый адрес', tzFileUrl: 'initial.docx',
@@ -17,7 +17,7 @@ function fixture() {
   };
   const inquiry = { region: 'MOSCOW', selectedInquiries: ['DKN'], additionalData: { executor: 'Анна' } };
   const prisma = {
-    companyMember: { findFirst: async () => ({ companyId: 'company', role: 'EMPLOYEE' }) },
+    companyMember: { findFirst: async () => companyId ? { companyId, role } : null },
     project: {
       findUnique: async () => ({ ...project }),
       update: async ({ data }: any) => Object.assign(project, data),
@@ -60,10 +60,30 @@ test('изменение адреса сбрасывает старую верс
   expect(inquiry.region).toBe('MOSCOW');
 });
 
-test('нельзя сохранить пустой адрес или изменить его без права редактирования', async () => {
+for (const role of ['OWNER', 'ADMIN', 'MANAGER', 'WORKER']) {
+  test(`${role} может изменить адрес объекта своей компании, созданного другим сотрудником`, async () => {
+    const { service, project } = fixture(role);
+    await service.updateAddress('p', oblast, 'other');
+    expect(project.objectAddress).toBe(oblast);
+    expect(project.objectAddressManual).toBe(true);
+    if (role === 'MANAGER' || role === 'WORKER') {
+      await expect(service.update('p', { name: 'Новое название' }, undefined, 'other')).rejects.toThrow(ForbiddenException);
+    }
+  });
+}
+
+test('без членства или из другой компании адрес изменить нельзя', async () => {
+  for (const companyId of [null, 'another-company']) {
+    const { service, project, inquiry } = fixture('OWNER', companyId);
+    await expect(service.updateAddress('p', oblast, 'other')).rejects.toThrow(ForbiddenException);
+    expect(project.objectAddress).toBe(moscow);
+    expect(inquiry.region).toBe('MOSCOW');
+  }
+});
+
+test('нельзя сохранить пустой адрес', async () => {
   const { service, project } = fixture();
   await expect(service.updateAddress('p', '  ', 'author')).rejects.toThrow(BadRequestException);
-  await expect(service.updateAddress('p', oblast, 'other')).rejects.toThrow(ForbiddenException);
   expect(project.objectAddressManual).toBe(false);
   expect(project.objectAddress).toBe(moscow);
 });

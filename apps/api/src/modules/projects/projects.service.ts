@@ -71,8 +71,8 @@ export class ProjectsService {
   }
 
   async updateAddress(id: string, value: string, userId: string) {
-    const project = await this.findById(id, userId);
-    if (!project.canEdit) throw new ForbiddenException('Нет прав на редактирование проекта');
+    // Адрес доступен всем ролям. findById проверяет членство и принадлежность объекта компании.
+    await this.findById(id, userId);
 
     const objectAddress = value.trim().replace(/\s+/g, ' ');
     if (!objectAddress) throw new BadRequestException('Укажите адрес объекта');

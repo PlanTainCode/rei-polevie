@@ -559,124 +559,122 @@ export function ProjectDetailPage() {
       </Card>
 
       {/* Извлечённые данные */}
-      {(project.processedAt || project.canEdit || project.objectAddress) && (
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Данные объекта</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-2">
-              {project.objectName && (
-                <DataField icon={FolderOpen} label="Название объекта" value={project.objectName} />
-              )}
-              <ProjectAddressField key={project.id} project={project} />
-              {project.objectPurpose && (
-                <DataField icon={Target} label="Назначение" value={project.objectPurpose} />
-              )}
-              {project.documentNumber && (
-                <DataField icon={FileText} label="Номер документа" value={project.documentNumber} />
-              )}
-              {project.clientName && (
-                <DataField icon={Building2} label="Заказчик" value={project.clientName} />
-              )}
-              {project.processedAt && (
-                <DataField
-                  icon={Clock}
-                  label="Обработано"
-                  value={new Date(project.processedAt).toLocaleString('ru')}
-                />
-              )}
-            </div>
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>Данные объекта</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 md:grid-cols-2">
+            {project.objectName && (
+              <DataField icon={FolderOpen} label="Название объекта" value={project.objectName} />
+            )}
+            <ProjectAddressField key={project.id} project={project} />
+            {project.objectPurpose && (
+              <DataField icon={Target} label="Назначение" value={project.objectPurpose} />
+            )}
+            {project.documentNumber && (
+              <DataField icon={FileText} label="Номер документа" value={project.documentNumber} />
+            )}
+            {project.clientName && (
+              <DataField icon={Building2} label="Заказчик" value={project.clientName} />
+            )}
+            {project.processedAt && (
+              <DataField
+                icon={Clock}
+                label="Обработано"
+                value={new Date(project.processedAt).toLocaleString('ru')}
+              />
+            )}
+          </div>
 
-            {/* Услуги */}
-            {services.length > 0 && (
-              <div className="mt-6">
-                <button
-                  className="flex items-center gap-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-3"
-                  onClick={() => toggleSection('services')}
-                >
-                  {expandedSections.services ? (
-                    <ChevronDown className="w-4 h-4" />
-                  ) : (
-                    <ChevronRight className="w-4 h-4" />
-                  )}
-                  Найденные услуги ({services.length})
-                </button>
+          {/* Услуги */}
+          {services.length > 0 && (
+            <div className="mt-6">
+              <button
+                className="flex items-center gap-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-3"
+                onClick={() => toggleSection('services')}
+              >
+                {expandedSections.services ? (
+                  <ChevronDown className="w-4 h-4" />
+                ) : (
+                  <ChevronRight className="w-4 h-4" />
+                )}
+                Найденные услуги ({services.length})
+              </button>
 
-                {expandedSections.services && (
-                  <div className="space-y-2">
-                    {services.map((service, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center justify-between p-3 bg-[var(--bg-tertiary)] rounded-lg text-sm"
-                      >
-                        <div className="flex-1">
-                          <p className="font-medium">{service.name}</p>
-                          <p className="text-xs text-[var(--text-secondary)]">
-                            {[service.category, service.unit].filter(Boolean).join(' • ')}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          {service.row === 16 && editingServiceRow === 16 ? (
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                value={editingServiceValue}
-                                onChange={(e) => setEditingServiceValue(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    const val = parseFloat(editingServiceValue);
-                                    if (!isNaN(val) && val >= 0) updateServiceMutation.mutate({ row: 16, quantity: val });
-                                  }
-                                  if (e.key === 'Escape') setEditingServiceRow(null);
-                                }}
-                                autoFocus
-                                className="w-20 px-2 py-1 text-sm font-mono text-right rounded border border-primary-500/50 bg-[var(--bg-secondary)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-primary-500"
-                              />
-                              <button
-                                onClick={() => {
+              {expandedSections.services && (
+                <div className="space-y-2">
+                  {services.map((service, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center justify-between p-3 bg-[var(--bg-tertiary)] rounded-lg text-sm"
+                    >
+                      <div className="flex-1">
+                        <p className="font-medium">{service.name}</p>
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          {[service.category, service.unit].filter(Boolean).join(' • ')}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        {service.row === 16 && editingServiceRow === 16 ? (
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={editingServiceValue}
+                              onChange={(e) => setEditingServiceValue(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
                                   const val = parseFloat(editingServiceValue);
                                   if (!isNaN(val) && val >= 0) updateServiceMutation.mutate({ row: 16, quantity: val });
-                                }}
-                                className="p-1 text-primary-400 hover:text-primary-300"
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => setEditingServiceRow(null)}
-                                className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          ) : service.row === 16 && project.canEdit ? (
+                                }
+                                if (e.key === 'Escape') setEditingServiceRow(null);
+                              }}
+                              autoFocus
+                              className="w-20 px-2 py-1 text-sm font-mono text-right rounded border border-primary-500/50 bg-[var(--bg-secondary)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            />
                             <button
                               onClick={() => {
-                                setEditingServiceRow(16);
-                                setEditingServiceValue(String(service.quantity));
+                                const val = parseFloat(editingServiceValue);
+                                if (!isNaN(val) && val >= 0) updateServiceMutation.mutate({ row: 16, quantity: val });
                               }}
-                              className="font-mono font-medium text-primary-400 hover:text-primary-300 cursor-pointer hover:underline transition-colors"
-                              title="Нажмите для редактирования"
+                              className="p-1 text-primary-400 hover:text-primary-300"
                             >
-                              {service.quantity}
+                              <Check className="w-3.5 h-3.5" />
                             </button>
-                          ) : (
-                            <p className="font-mono font-medium text-primary-400">
-                              {service.quantity}
-                            </p>
-                          )}
-                        </div>
+                            <button
+                              onClick={() => setEditingServiceRow(null)}
+                              className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : service.row === 16 && project.canEdit ? (
+                          <button
+                            onClick={() => {
+                              setEditingServiceRow(16);
+                              setEditingServiceValue(String(service.quantity));
+                            }}
+                            className="font-mono font-medium text-primary-400 hover:text-primary-300 cursor-pointer hover:underline transition-colors"
+                            title="Нажмите для редактирования"
+                          >
+                            {service.quantity}
+                          </button>
+                        ) : (
+                          <p className="font-mono font-medium text-primary-400">
+                            {service.quantity}
+                          </p>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Запросы справок — ссылка на отдельную страницу (только для корневых проектов) */}
       {!isChildProject && project.processedAt && (
@@ -1382,7 +1380,7 @@ function FileItem({
 function ProjectAddressField({ project }: { project: Project }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<string | null>(null);
-  const { id, objectAddress, canEdit } = project;
+  const { id, objectAddress } = project;
   const save = useMutation({
     mutationFn: (address: string) => projectsApi.updateAddress(id, address),
     onSuccess: (updated) => {
@@ -1395,7 +1393,7 @@ function ProjectAddressField({ project }: { project: Project }) {
     },
   });
 
-  if (canEdit && draft !== null) {
+  if (draft !== null) {
     return (
       <form
         className="space-y-2 rounded-lg bg-[var(--bg-tertiary)] p-3 md:col-span-2"
@@ -1441,14 +1439,12 @@ function ProjectAddressField({ project }: { project: Project }) {
         <p className="text-xs text-[var(--text-secondary)]">Адрес</p>
         <p className="break-words text-sm font-medium">{objectAddress || 'Не указан'}</p>
       </div>
-      {canEdit && (
-        <Button
-          variant="ghost" size="sm" aria-label="Изменить адрес" title="Изменить адрес"
-          onClick={() => { save.reset(); setDraft(objectAddress || ''); }}
-        >
-          <Edit3 className="h-4 w-4" />
-        </Button>
-      )}
+      <Button
+        variant="ghost" size="sm" aria-label="Изменить адрес" title="Изменить адрес"
+        onClick={() => { save.reset(); setDraft(objectAddress || ''); }}
+      >
+        <Edit3 className="h-4 w-4" />
+      </Button>
     </div>
   );
 }
